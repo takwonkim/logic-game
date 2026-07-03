@@ -58,7 +58,7 @@ export function ClueTray() {
     <View style={styles.wrap}>
       <View style={styles.header}>
         <Text style={styles.title}>🔍 단서</Text>
-        <Text style={styles.counter}>✅ {satisfied}/{total} 만족</Text>
+        <Text style={styles.counter}>✅ {satisfied}/{total} 해결</Text>
         {hasHidden && (
           <Pressable
             onPress={revealClue}

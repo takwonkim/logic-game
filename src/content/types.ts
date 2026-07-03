@@ -1,6 +1,8 @@
 // 스토리 콘텐츠 스키마 (명세 5.2). "무엇을 다루는가"는 여기, "얼마나 어렵게"는 엔진.
 
-export type MaterialValue = { name: string; icon: string; color?: string };
+// desc: 값 이름을 직접 말하지 않고 상식으로 알아맞히게 하는 서술("멍멍 짖는 동물").
+// 단서 문장에서 이름 대신 등장할 수 있다(난이도별 확률). 풀 안에서 유일하게 특정돼야 한다.
+export type MaterialValue = { name: string; icon: string; color?: string; desc?: string };
 export type Category = { key: string; label: string; values: MaterialValue[] };
 
 // 판 클리어 후 '지목' 정답을 solution 에서 파생하는 규칙.

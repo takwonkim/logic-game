@@ -16,7 +16,7 @@ import { ORDINAL_ORDER } from '../content/materialPools';
 export type SessionCat = {
   key: string;
   label: string;
-  values: { name: string; icon: string; color?: string }[];
+  values: { name: string; icon: string; color?: string; desc?: string }[];
 };
 
 export type Session = {
@@ -38,6 +38,22 @@ export type Session = {
 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+// 단서 문장용 표시 이름. 기본은 "아이콘 이름"("🥛 라떼")으로 보드와 눈이 맞게 하고,
+// desc 가 있는 값은 확률 pct 로 상식 서술로 바꿔 부른다("멍멍 짖는 동물").
+// 서술로 바꾼 값엔 아이콘을 붙이지 않는다(붙이면 답이 새서 번역하는 재미가 없다).
+// 보드·팝오버는 항상 실제 이름을 쓴다.
+export function knowledgeNames(
+  cats: SessionCat[],
+  pct: number,
+  rng: { next: () => number }
+): string[][] {
+  return cats.map((cat) =>
+    cat.values.map((v) =>
+      v.desc && rng.next() < pct ? v.desc : `${v.icon} ${v.name}`
+    )
+  );
+}
 
 // storyId+case+flavor 로 안정적 시드 → 같은 판 재도전 시 동일 퍼즐.
 export function seedFor(storyId: string, caseIndex: number, flavor: Flavor, salt = 0): number {
@@ -103,12 +119,14 @@ function buildFromPuzzle(
   const spec = DIFFICULTY[flavor];
   const rng = makeRng(seed ^ 0x9e3779b9);
 
+  // 단서 문장용 표시 이름: 일부 값은 상식 서술로 바꿔 부른다(잠금 rng 와 분리된 스트림).
+  const names = knowledgeNames(cats, spec.knowledgePct, makeRng(seed ^ 0x51f15e5d));
   const clueCtx: ClueCtx = {
     entityLabel: c.entityLabel,
     entityNames,
-    cats: cats.map((cat) => ({
+    cats: cats.map((cat, i) => ({
       label: cat.label,
-      values: cat.values.map((v) => ({ name: v.name })),
+      values: names[i].map((n) => ({ name: n })),
       order: ORDINAL_ORDER[cat.key],
     })),
   };
@@ -176,7 +194,10 @@ export function resolveDecision(s: Session): {
   const ctx: ClueCtx = {
     entityLabel: s.entityLabel,
     entityNames: s.entityNames,
-    cats: s.cats.map((c) => ({ label: c.label, values: c.values.map((v) => ({ name: v.name })) })),
+    cats: s.cats.map((c) => ({
+      label: c.label,
+      values: c.values.map((v) => ({ name: `${v.icon} ${v.name}` })),
+    })),
   };
 
   const fromCat = 0;
@@ -184,7 +205,8 @@ export function resolveDecision(s: Session): {
   // 참조할 엔티티를 시드로 결정(끝값에 치우치지 않게).
   const fromEnt = ((s.seed % s.N) + s.N) % s.N;
   const fromVal = s.solutionByEnt[fromCat][fromEnt];
-  const fromName = s.cats[fromCat].values[fromVal].name;
+  const fromV = s.cats[fromCat].values[fromVal];
+  const fromName = `${fromV.icon} ${fromV.name}`;
   const fromLabel = s.cats[fromCat].label;
 
   if (toCat === fromCat) {

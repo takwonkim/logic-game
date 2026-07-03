@@ -16,6 +16,8 @@ export type FlavorSpec = {
   wrongCount: 'attempt' | 'cell'; // 확인당 1 / 틀린 칸당 1
   restartScope: 'case' | 'story';
   weights: Weights;
+  // 단서 속 값 이름을 상식 서술(desc)로 바꿔 부를 확률("멍멍 짖는 동물").
+  knowledgePct: number;
 };
 
 export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
@@ -29,7 +31,8 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     hearts: 5,
     wrongCount: 'attempt',
     restartScope: 'case',
-    weights: { pos: 4, same: 6, end: 4, neg: 2, nbr: 2 },
+    weights: { pos: 3, same: 6, end: 4, neg: 2, nbr: 3 },
+    knowledgePct: 0,
   },
   mild: {
     revealPct: 0.5,
@@ -40,8 +43,9 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     hearts: 4,
     wrongCount: 'attempt',
     restartScope: 'case',
-    // 순한맛: 직접단서(pos/end/neg) 위주 + 가벼운 관계형(same). 보통맛보다 관계형 비중이 낮아야 함.
-    weights: { pos: 6, same: 3, end: 4, neg: 3, diff: 2, nbr: 2, left: 1 },
+    // 순한맛: 직접단서 비중을 남기되 관계형(same/diff)을 섞는다. 보통맛보다 관계형 비중이 낮아야 함.
+    weights: { pos: 4, same: 4, end: 3, neg: 3, diff: 3, nbr: 3, left: 2 },
+    knowledgePct: 0.15,
   },
   normal: {
     revealPct: 0.4,
@@ -52,7 +56,8 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     hearts: 3,
     wrongCount: 'attempt',
     restartScope: 'case',
-    weights: { pos: 5, same: 4, end: 2, diff: 3, neg: 3, nbr: 3, left: 3, cmp: 3 },
+    weights: { pos: 2, same: 6, end: 2, diff: 4, neg: 3, nbr: 4, left: 4, cmp: 5 },
+    knowledgePct: 0.3,
   },
   spicy: {
     revealPct: 0.25,
@@ -64,17 +69,18 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     wrongCount: 'cell',
     restartScope: 'case',
     weights: {
-      pos: 3,
-      same: 3,
-      end: 2,
-      diff: 2,
-      neg: 3,
-      nbr: 3,
-      left: 3,
-      dist: 4,
-      between: 3,
-      cmp: 4,
+      pos: 1,
+      same: 4,
+      end: 1,
+      diff: 3,
+      neg: 2,
+      nbr: 4,
+      left: 4,
+      dist: 5,
+      between: 4,
+      cmp: 5,
     },
+    knowledgePct: 0.45,
   },
   hell: {
     revealPct: 0.15,
@@ -87,19 +93,20 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     restartScope: 'story',
     // 지옥맛: 최난도 관계형(dist/between/ends/oneof) 위주. 직접단서(pos/neg) 최소.
     weights: {
-      pos: 2,
-      same: 2,
-      end: 2,
-      diff: 2,
-      neg: 2,
-      nbr: 2,
-      left: 2,
-      dist: 4,
-      between: 3,
-      ends: 3,
-      cmp: 4,
-      oneof: 2,
+      pos: 1,
+      same: 3,
+      end: 1,
+      diff: 3,
+      neg: 1,
+      nbr: 3,
+      left: 3,
+      dist: 5,
+      between: 4,
+      ends: 4,
+      cmp: 5,
+      oneof: 3,
     },
+    knowledgePct: 0.6,
   },
 };
 

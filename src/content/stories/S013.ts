@@ -54,12 +54,12 @@ export const S013: Story = {
     },
     {
       order: 4,
-      brief: '모양별로 진열한 선반을 살핀다. 둥근 것, 각진 것, 길쭉한 것이 저마다 다른 칸에 놓여 있다. 어느 각진 장난감 모서리엔 열쇠가 스친 흠이 나 있다고 한다. 모양과 가격, 색을 격자에서 맞물리게 채워 남은 칸을 좁히고, 각진 모양 장난감이 있는 진열칸부터 확인하자.',
+      brief: '모양별로 진열한 선반을 살핀다. 동그라미, 네모, 막대 모양이 저마다 다른 칸에 놓여 있다. 어느 네모 장난감 모서리엔 열쇠가 스친 흠이 나 있다고 한다. 모양과 가격, 색을 격자에서 맞물리게 채워 남은 칸을 좁히고, 네모 장난감이 있는 진열칸부터 확인하자.',
       entityLabel: '진열칸',
       entityNames: cast,
       categories: [cat('shape', '모양', 'shape'), cat('price', '가격표', 'price'), cat('color', '색', 'color')],
       decision: {
-        prompt: '각진 모양 장난감이 있는 진열칸은? (index 1 모양)',
+        prompt: '네모 장난감이 있는 진열칸은? (index 1 모양)',
         derive: { kind: 'entityHavingValue', cat: 0, val: 1 },
         rightText: '그 칸 모서리에 열쇠가 스친 흠이!',
         wrongText: '흠이 없다.',

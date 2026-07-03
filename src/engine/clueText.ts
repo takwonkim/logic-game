@@ -47,15 +47,15 @@ export function clueText(c: Constraint, ctx: ClueCtx): string {
     case 'diff':
       return `${qAnd(valName(ctx, c.a))} ${qTopic(valName(ctx, c.b))} 서로 다른 ${cop(ctx.entityLabel)}.`;
     case 'left':
-      return `${qTopic(valName(ctx, c.a))} ${q(valName(ctx, c.b))}보다 왼쪽에 있어요.`;
+      return `${qTopic(valName(ctx, c.a))} ${q(valName(ctx, c.b))}보다 더 왼쪽에 있어요.`;
     case 'nbr':
       return `${qAnd(valName(ctx, c.a))} ${qTopic(valName(ctx, c.b))} 바로 옆이에요.`;
     case 'dist':
-      return `${qAnd(valName(ctx, c.a))} ${qTopic(valName(ctx, c.b))} ${c.d}칸 떨어져 있어요.`;
+      return `${qAnd(valName(ctx, c.a))} ${qTopic(valName(ctx, c.b))} 정확히 ${c.d}칸 떨어져 있어요.`;
     case 'between':
       return `${qTopic(valName(ctx, c.mid))} ${qAnd(valName(ctx, c.x))} ${q(valName(ctx, c.y))} 사이에 있어요.`;
     case 'cmp': {
-      const less = ctx.cats[c.ocat].order?.less ?? `${catLabel(ctx, c.a)}이(가) 더 낮아요`;
+      const less = ctx.cats[c.ocat].order?.less ?? `${ctx.cats[c.ocat].label} 순서가 더 앞이에요`;
       return `${qTopic(valName(ctx, c.a))} ${q(valName(ctx, c.b))}보다 ${less}.`;
     }
     case 'end':
@@ -66,10 +66,11 @@ export function clueText(c: Constraint, ctx: ClueCtx): string {
       return `${qAnd(a)} ${qSubj(b)} 양 끝에 있어요.`;
     }
     case 'oneof': {
-      const parts = c.options.map(
-        (o) => `${entName(ctx, o.ent)}의 ${catLabel(ctx, o)} = ${valName(ctx, o)}`
-      );
-      return `다음 중 정확히 ${c.k}가지만 맞아요 — ${parts.join(' / ')}.`;
+      const parts = c.options.map((o) => {
+        const label = catLabel(ctx, o);
+        return `${entName(ctx, o.ent)}의 ${label}${hasJong(label) ? '이' : '가'} ${q(valName(ctx, o))}`;
+      });
+      return `다음 중 정확히 ${c.k}개만 사실이에요 — ${parts.join(' / ')}.`;
     }
   }
 }
