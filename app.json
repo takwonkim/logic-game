@@ -1,25 +1,41 @@
 {
   "expo": {
-    "name": "logic_game",
-    "slug": "logic_game",
+    "name": "로직 퍼즐 스토리",
+    "slug": "logic-puzzle-story",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "logicpuzzle",
     "userInterfaceStyle": "light",
+    "primaryColor": "#FF8FA3",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.logicpuzzle.story"
     },
     "android": {
+      "package": "com.logicpuzzle.story",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FF8FA3",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#FFF7F2",
+          "imageWidth": 200
+        }
+      ],
+      "expo-audio"
+    ]
   }
 }

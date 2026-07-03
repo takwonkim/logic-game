@@ -1,0 +1,89 @@
+// 콘텐츠 × 엔진 통합 검증: 100개 스토리 전부가 유효한 세션을 만든다(명세 DoD).
+
+import { STORIES } from '../../content/stories';
+import { Flavor, solve, deduce } from '../../engine';
+import {
+  buildSession,
+  initialRevealCount,
+  resolveDecision,
+  seedFor,
+} from '../session';
+
+const FLAVORS: Flavor[] = ['kind', 'mild', 'normal', 'spicy', 'hell'];
+
+function checkSession(storyId: string, c: any, ci: number, flavor: Flavor) {
+  const seed = seedFor(storyId, ci, flavor);
+  const s = buildSession(storyId, c, ci, flavor, seed);
+
+  // 유일해로 풀린다
+  const r = solve(s.constraints, s.N, s.K, 2);
+  expect(r.count).toBe(1);
+  expect(r.solution).toEqual(s.solution);
+
+  // 찍기 없이 전파(사람 추론)만으로 풀린다
+  const dd = deduce(s.constraints, s.N, s.K);
+  expect(dd.solved).toBe(true);
+  expect(dd.solution).toEqual(s.solution);
+
+  // 라틴 방진 전제: 카테고리 값 개수 == N
+  expect(s.cats.length).toBe(s.K);
+  for (const cat of s.cats) expect(cat.values.length).toBe(s.N);
+  expect(s.entityNames.length).toBe(s.N);
+
+  // 자물쇠 셀 범위
+  for (const lk of s.locks) {
+    expect(lk.cat).toBeGreaterThanOrEqual(0);
+    expect(lk.cat).toBeLessThan(s.K);
+    expect(lk.ent).toBeLessThan(s.N);
+  }
+
+  // 초기 공개 단서 1..total
+  const rev = initialRevealCount(s);
+  expect(rev).toBeGreaterThanOrEqual(1);
+  expect(rev).toBeLessThanOrEqual(s.constraints.length);
+
+  // 결정 정답이 선택지 안에 존재하고 선택지에 중복 없음
+  const d = resolveDecision(s);
+  expect(d.options).toContain(d.answer);
+  expect(new Set(d.options).size).toBe(d.options.length);
+}
+
+test('스토리 정확히 100개, 각 6판, 스키마 유효', () => {
+  expect(STORIES.length).toBe(100);
+  const ids = new Set(STORIES.map((s) => s.id));
+  expect(ids.size).toBe(100); // id 중복 없음
+  for (const story of STORIES) {
+    expect(story.cases.length).toBe(6);
+    for (const c of story.cases) {
+      expect(c.entityNames.length).toBeGreaterThanOrEqual(6);
+      expect(c.categories.length).toBeGreaterThanOrEqual(2);
+      // 모든 카테고리는 최소 6개 값(하드 난이도 N까지 slice 가능)
+      for (const cat of c.categories) expect(cat.values.length).toBeGreaterThanOrEqual(6);
+      // 결정 문구는 resolveDecision 이 중앙에서 생성. 스토리는 오답/정답 대사만 제공.
+      expect(c.decision.wrongText.length).toBeGreaterThan(0);
+    }
+  }
+});
+
+test('100 스토리 × 6판, 맛 라운드로빈 — 전부 유일해 세션', () => {
+  STORIES.forEach((story, si) => {
+    story.cases.forEach((c, ci) => {
+      const flavor = FLAVORS[(si + ci) % FLAVORS.length];
+      checkSession(story.id, c, ci, flavor);
+    });
+  });
+});
+
+test('100 스토리 피날레(6판) — 지옥맛(최대 N·K)에서 유일해', () => {
+  for (const story of STORIES) {
+    checkSession(story.id, story.cases[5], 5, 'hell');
+  }
+});
+
+test('정성 스토리 20개 — 5개 맛 전부', () => {
+  for (const story of STORIES.slice(0, 20)) {
+    story.cases.forEach((c, ci) => {
+      for (const flavor of FLAVORS) checkSession(story.id, c, ci, flavor);
+    });
+  }
+});

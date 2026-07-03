@@ -1,0 +1,117 @@
+// 난이도(맛) 파라미터. 명세 4.3 표를 데이터로 옮긴 것.
+// "무엇을 다루는가"는 콘텐츠(스토리), "얼마나 어렵게"는 여기서 결정한다.
+
+import { Weights } from './generator';
+import { RNG } from './rng';
+
+export type Flavor = 'kind' | 'mild' | 'normal' | 'spicy' | 'hell';
+
+export type FlavorSpec = {
+  revealPct: number; // 초기 공개 비율
+  nRange: [number, number];
+  kRange: [number, number];
+  lockRange: [number, number]; // 자물쇠 셀 개수
+  hints: number;
+  hearts: number; // 판당 허용 오답
+  wrongCount: 'attempt' | 'cell'; // 확인당 1 / 틀린 칸당 1
+  restartScope: 'case' | 'story';
+  weights: Weights;
+};
+
+export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
+  kind: {
+    // 쉬워도 "조금은 추론"하도록: 직접단서(POS)를 줄이고 관계형(same/end/nbr) 비중을 높임.
+    revealPct: 0.65,
+    nRange: [3, 3],
+    kRange: [2, 2],
+    lockRange: [0, 0],
+    hints: 5,
+    hearts: 5,
+    wrongCount: 'attempt',
+    restartScope: 'case',
+    weights: { pos: 4, same: 6, end: 4, neg: 2, nbr: 2 },
+  },
+  mild: {
+    revealPct: 0.5,
+    nRange: [3, 4],
+    kRange: [3, 3],
+    lockRange: [0, 1],
+    hints: 4,
+    hearts: 4,
+    wrongCount: 'attempt',
+    restartScope: 'case',
+    // 순한맛: 직접단서(pos/end/neg) 위주 + 가벼운 관계형(same). 보통맛보다 관계형 비중이 낮아야 함.
+    weights: { pos: 6, same: 3, end: 4, neg: 3, diff: 2, nbr: 2, left: 1 },
+  },
+  normal: {
+    revealPct: 0.4,
+    nRange: [4, 5],
+    kRange: [3, 3],
+    lockRange: [1, 1],
+    hints: 3,
+    hearts: 3,
+    wrongCount: 'attempt',
+    restartScope: 'case',
+    weights: { pos: 5, same: 4, end: 2, diff: 3, neg: 3, nbr: 3, left: 3, cmp: 3 },
+  },
+  spicy: {
+    revealPct: 0.25,
+    nRange: [5, 6],
+    kRange: [3, 4],
+    lockRange: [1, 2],
+    hints: 2,
+    hearts: 2,
+    wrongCount: 'cell',
+    restartScope: 'case',
+    weights: {
+      pos: 3,
+      same: 3,
+      end: 2,
+      diff: 2,
+      neg: 3,
+      nbr: 3,
+      left: 3,
+      dist: 4,
+      between: 3,
+      cmp: 4,
+    },
+  },
+  hell: {
+    revealPct: 0.15,
+    nRange: [6, 7],
+    kRange: [4, 5],
+    lockRange: [2, 3],
+    hints: 1,
+    hearts: 2,
+    wrongCount: 'cell',
+    restartScope: 'story',
+    // 지옥맛: 최난도 관계형(dist/between/ends/oneof) 위주. 직접단서(pos/neg) 최소.
+    weights: {
+      pos: 2,
+      same: 2,
+      end: 2,
+      diff: 2,
+      neg: 2,
+      nbr: 2,
+      left: 2,
+      dist: 4,
+      between: 3,
+      ends: 3,
+      cmp: 4,
+      oneof: 2,
+    },
+  },
+};
+
+function pickInRange(range: [number, number], rng: RNG): number {
+  return range[0] + rng.int(range[1] - range[0] + 1);
+}
+
+export function pickParams(flavor: Flavor, rng: RNG): { N: number; K: number; locks: number } {
+  const spec = DIFFICULTY[flavor];
+  return {
+    N: pickInRange(spec.nRange, rng),
+    K: pickInRange(spec.kRange, rng),
+    locks: pickInRange(spec.lockRange, rng),
+  };
+}

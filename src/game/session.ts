@@ -1,0 +1,238 @@
+// 콘텐츠(Case) + 난이도(Flavor) → 실제로 플레이 가능한 퍼즐 세션.
+// 엔진(generate)과 콘텐츠(Story/Case)를 잇는 어댑터.
+
+import {
+  Constraint,
+  generate,
+  clueText,
+  ClueCtx,
+  DIFFICULTY,
+  Flavor,
+  makeRng,
+} from '../engine';
+import { Case } from '../content/types';
+import { ORDINAL_ORDER } from '../content/materialPools';
+
+export type SessionCat = {
+  key: string;
+  label: string;
+  values: { name: string; icon: string; color?: string }[];
+};
+
+export type Session = {
+  storyId: string;
+  caseIndex: number;
+  flavor: Flavor;
+  N: number;
+  K: number;
+  entityLabel: string;
+  entityNames: string[];
+  cats: SessionCat[];
+  solution: number[][]; // pos[cat][val] = ent
+  solutionByEnt: number[][]; // [cat][ent] = val
+  constraints: Constraint[]; // 공개 순서
+  clueTexts: string[];
+  locks: { cat: number; ent: number }[]; // 선공개(잠금) 셀
+  decision: Case['decision'];
+  seed: number;
+};
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+// storyId+case+flavor 로 안정적 시드 → 같은 판 재도전 시 동일 퍼즐.
+export function seedFor(storyId: string, caseIndex: number, flavor: Flavor, salt = 0): number {
+  let h = 2166136261 ^ salt;
+  const s = `${storyId}:${caseIndex}:${flavor}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function buildSession(
+  storyId: string,
+  c: Case,
+  caseIndex: number,
+  flavor: Flavor,
+  seed: number
+): Session {
+  const spec = DIFFICULTY[flavor];
+  const rng = makeRng(seed);
+
+  const availEnts = c.entityNames.length;
+  const minVals = Math.min(...c.categories.map((cat) => cat.values.length));
+  const nTarget = spec.nRange[0] + rng.int(spec.nRange[1] - spec.nRange[0] + 1);
+  const kTarget = spec.kRange[0] + rng.int(spec.kRange[1] - spec.kRange[0] + 1);
+  const N = clamp(nTarget, 3, Math.min(availEnts, minVals));
+  const K = clamp(kTarget, 2, c.categories.length);
+
+  const cats: SessionCat[] = c.categories.slice(0, K).map((cat) => ({
+    key: cat.key,
+    label: cat.label,
+    values: cat.values.slice(0, N),
+  }));
+  const entityNames = c.entityNames.slice(0, N);
+
+  // 순서형 카테고리(값 index = 순위): key 로 판정. cmp 단서 생성에 넘긴다.
+  const ordinalCats = cats
+    .map((cat, i) => (ORDINAL_ORDER[cat.key] ? i : -1))
+    .filter((i) => i >= 0);
+
+  const puzzle = generate({ N, K, weights: spec.weights, rng, ordinalCats }, 12);
+  if (!puzzle) {
+    // 폴백: 더 순한 파라미터로 최소 퍼즐.
+    const easy = generate({ N: 3, K: 2, weights: DIFFICULTY.kind.weights, rng }, 12)!;
+    return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, 3, 2, cats.slice(0, 2), entityNames.slice(0, 3), easy);
+  }
+  return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, N, K, cats, entityNames, puzzle);
+}
+
+function buildFromPuzzle(
+  storyId: string,
+  c: Case,
+  caseIndex: number,
+  flavor: Flavor,
+  seed: number,
+  N: number,
+  K: number,
+  cats: SessionCat[],
+  entityNames: string[],
+  puzzle: { solution: number[][]; constraints: Constraint[] }
+): Session {
+  const spec = DIFFICULTY[flavor];
+  const rng = makeRng(seed ^ 0x9e3779b9);
+
+  const clueCtx: ClueCtx = {
+    entityLabel: c.entityLabel,
+    entityNames,
+    cats: cats.map((cat) => ({
+      label: cat.label,
+      values: cat.values.map((v) => ({ name: v.name })),
+      order: ORDINAL_ORDER[cat.key],
+    })),
+  };
+  const clueTexts = puzzle.constraints.map((cn) => clueText(cn, clueCtx));
+
+  // solution[cat][val]=ent → solutionByEnt[cat][ent]=val
+  const solutionByEnt: number[][] = [];
+  for (let cat = 0; cat < K; cat++) {
+    solutionByEnt[cat] = new Array(N);
+    for (let val = 0; val < N; val++) solutionByEnt[cat][puzzle.solution[cat][val]] = val;
+  }
+
+  // 자물쇠(선공개) 셀 선택: 난이도 lock 수만큼 무작위.
+  const lockCount = clamp(
+    spec.lockRange[0] + rng.int(spec.lockRange[1] - spec.lockRange[0] + 1),
+    0,
+    Math.max(0, N * K - 1)
+  );
+  const allCells: { cat: number; ent: number }[] = [];
+  for (let cat = 0; cat < K; cat++) for (let ent = 0; ent < N; ent++) allCells.push({ cat, ent });
+  rng.shuffle(allCells);
+  const locks = allCells.slice(0, lockCount);
+
+  return {
+    storyId,
+    caseIndex,
+    flavor,
+    N,
+    K,
+    entityLabel: c.entityLabel,
+    entityNames,
+    cats,
+    solution: puzzle.solution,
+    solutionByEnt,
+    constraints: puzzle.constraints,
+    clueTexts,
+    locks,
+    decision: c.decision,
+    seed,
+  };
+}
+
+// 초기 공개 단서 수(난이도 revealPct, 최소 1).
+export function initialRevealCount(s: Session): number {
+  const total = s.constraints.length;
+  const spec = DIFFICULTY[s.flavor];
+  return Math.max(1, Math.min(total, Math.ceil(total * spec.revealPct)));
+}
+
+const hasJong = (str: string) => {
+  const c = str.charCodeAt(str.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return true;
+  return (c - 0xac00) % 28 !== 0;
+};
+
+// 결정(지목): 암기가 아니라 '완성된 보드 + 단서 몇 개를 보고 추론'하게 한다.
+// 카테고리 A의 값 X 를 가진 엔티티를 찾아, 그 엔티티의 카테고리 B 값을 고르는 교차 추론.
+// clues: 정답을 좁히는, 해에 대해 항상 참인 스토리 말투 단서들(바로 묻지 않고 이걸 먼저 준다).
+export function resolveDecision(s: Session): {
+  prompt: string;
+  answer: string;
+  options: string[];
+  clues: string[];
+} {
+  const ctx: ClueCtx = {
+    entityLabel: s.entityLabel,
+    entityNames: s.entityNames,
+    cats: s.cats.map((c) => ({ label: c.label, values: c.values.map((v) => ({ name: v.name })) })),
+  };
+
+  const fromCat = 0;
+  const toCat = Math.min(1, s.K - 1);
+  // 참조할 엔티티를 시드로 결정(끝값에 치우치지 않게).
+  const fromEnt = ((s.seed % s.N) + s.N) % s.N;
+  const fromVal = s.solutionByEnt[fromCat][fromEnt];
+  const fromName = s.cats[fromCat].values[fromVal].name;
+  const fromLabel = s.cats[fromCat].label;
+
+  if (toCat === fromCat) {
+    // 카테고리가 하나뿐이면 위치 기반으로 폴백.
+    const ansEnt = 0;
+    const clues: string[] = [];
+    // 오답 하나를 소거하는 단서.
+    const wrong = s.solutionByEnt[fromCat][ansEnt];
+    for (let e = 0; e < s.N; e++) {
+      if (s.solutionByEnt[fromCat][e] !== wrong && e !== ansEnt) {
+        clues.push(clueText({ t: 'neg', ent: ansEnt, cat: fromCat, val: s.solutionByEnt[fromCat][e] }, ctx));
+        break;
+      }
+    }
+    return {
+      prompt: `가장 왼쪽 ${s.entityLabel}의 ${fromLabel}은(는)?`,
+      answer: s.cats[fromCat].values[s.solutionByEnt[fromCat][ansEnt]].name,
+      options: s.cats[fromCat].values.map((v) => v.name),
+      clues,
+    };
+  }
+
+  const toLabel = s.cats[toCat].label;
+  const answerVal = s.solutionByEnt[toCat][fromEnt];
+
+  // 정답을 좁히는 단서 2~3개(모두 해에 대해 참). 바로 묻지 않고 먼저 펼쳐 준다.
+  const clues: string[] = [];
+  // 1) 지목 대상을 제3의 특성으로 한 번 더 특정 → "범인은 이런 자다".
+  for (let midCat = 0; midCat < s.K; midCat++) {
+    if (midCat === fromCat || midCat === toCat) continue;
+    const midVal = s.solutionByEnt[midCat][fromEnt];
+    clues.push(clueText({ t: 'same', a: { cat: fromCat, val: fromVal }, b: { cat: midCat, val: midVal } }, ctx));
+    break;
+  }
+  // 2) 오답 하나를 소거 → 선택지를 좁힌다.
+  for (let v = 0; v < s.N; v++) {
+    if (v !== answerVal) {
+      clues.push(clueText({ t: 'neg', ent: fromEnt, cat: toCat, val: v }, ctx));
+      break;
+    }
+  }
+
+  const fromSubj = `${fromLabel}${hasJong(fromLabel) ? '이' : '가'}`;
+  const toTopic = `${toLabel}${hasJong(toLabel) ? '은' : '는'}`;
+  return {
+    prompt: `${fromSubj} '${fromName}'인 ${s.entityLabel}의 ${toTopic}?`,
+    answer: s.cats[toCat].values[answerVal].name,
+    options: s.cats[toCat].values.map((v) => v.name),
+    clues,
+  };
+}
