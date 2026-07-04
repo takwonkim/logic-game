@@ -1,33 +1,34 @@
 # STATUS — logic_game
 
-_마지막 업데이트: 2026-07-04 03:47_
+_마지막 업데이트: 2026-07-04 10:05_
 
 ## 지금 상태
 
 - 논리 추론 퍼즐 게임(RN + Expo + TS). 순수 단일 논리그리드 + 즉시채점.
-- **Profile Perfect(Lion Studios) 모티브** — 벤치마킹 분석 후 3요소 이식: **상식 서술 단서**("멍멍 짖는 동물"), **프로필 카드 보드**, **관계단서 중심 가중치**.
+- **Profile Perfect(Lion Studios) 모티브** — 상식 서술 단서, 프로필 카드 보드, 관계단서 중심 가중치.
 - 찍기 없이 풀림 보장 + 자동 단서공개 + 값선택 팝오버 + 메모 + 양판소 서사 + 햅틱·사운드·애니메이션 + 난이도 단조.
 - 엔진 + UI + 스토리 100개 + EAS + 아이콘 + 접근성. 테스트 41개·tsc 클린.
-- git: 로컬 커밋만(remote 없음). 웹 테스트: `npx expo start --web` → localhost:8081.
+- **웹 배포 완료**: https://takwonkim.github.io/logic-game/ (GitHub Pages).
+- git: remote = github.com/takwonkim/logic-game (public). main push 시 Actions가 테스트→빌드→배포 자동 실행.
 
 ## 마지막 결정
 
-- 상식 서술(desc)은 **콘텐츠(materialPools)+세션 레이어에서 문장 치환만** — 엔진·솔버 무변경이라 유일해/필수성 보장 그대로. 11개 풀 × 7값에 desc 부여, 맛별 치환 확률 knowledgePct(착한 0 → 지옥 0.6).
-- 단서 속 값 이름은 "아이콘 이름"(🥛 라떼)으로 표시하되, **desc 치환된 값엔 아이콘 금지**(답이 새니까).
-- 직접단서(pos/end/neg) 가중치 대폭 하향, 관계단서(same/diff/nbr/left/dist/between/cmp) 상향. pos ≥ 1 유지(생성기 성립 보장).
-- 보드는 엔티티별 **프로필 카드**(아바타+이름+속성 슬롯) 가로 배열 — 카드 좌→우 순서가 위치 단서 순서. 메모모드는 유지(사용자 결정).
-- 항목명 번역투 정리: shape 풀 '둥근/각진/길쭉/별모양/꽃모양'→'동그라미/네모/막대/별/꽃', mood '따뜻'→'따스함' (S013·S014·S019 본문 동기화).
+- **GitHub public repo + Pages 배포** (사용자 승인: 코드 공개 OK, 커밋의 Claude 트레일러도 그대로 유지).
+- 진행도는 AsyncStorage(웹=localStorage) — 브라우저별 저장, 계정 동기화 없음. 중간 판 상태는 미저장이나 시드 고정이라 같은 판 재생성.
+- Pages 경로: app.json `experiments.baseUrl: "/logic-game"` (repo명과 일치해야 함).
+- 상식 서술(desc)은 콘텐츠+세션 레이어 문장 치환만 — 엔진 무변경. desc 치환 값엔 아이콘 금지(답 누출).
+- 보드는 엔티티별 프로필 카드 가로 배열, 카드 좌→우 = 위치 단서 순서. 메모 유지.
 
 ## 다음 할 일
 
-- [ ] (사용자) 브라우저에서 새 카드 UI·상식 단서 확인 → 밸런스/문구 피드백.
+- [ ] (사용자) 배포 주소에서 새 카드 UI·상식 단서 확인 → 밸런스/문구 피드백.
 - [ ] (선택) 데일리 챌린지(날짜=시드 한 줄), 순서형 풀 확장.
 - [ ] (사용자) EAS 로그인 후 `npm run build:preview` 실기기 확인 → 스토어 제출.
 
 ## 최근 5개 변경 (최신순)
 
-- 07-04 03:47 — Profile Perfect 벤치마킹 반영: 상식 서술 단서(desc, 11풀×7값+knowledgePct) + 프로필 카드 보드 + 관계단서 가중 강화 + 단서 단어에 아이콘 + 번역투 문구 정리(oneof/dist/left 템플릿, shape·mood 항목명). 테스트 41개·tsc 클린
-- 07-03 11:18 — src 전체 + cmp를 git 커밋(88546bb "논리 퍼즐 앱 WIP 스냅샷 + 순서형 비교 단서(cmp) 추가"). 작업 트리 클린, remote 없음
-- 07-03 11:20 — 순서형 비교 단서(cmp) 신규: 가격/요일/행성/나이대 순위 비교("'A'는 'B'보다 더 저렴해요"). engine+session 배선, age 풀+2테마. brute-force soundness·생성 유일해 테스트. 35개·tsc 클린
-- 07-03 00:40 — SVG 삽화(SceneArt) 컷신 적용. 지목 퀴즈 개편(보드+스토리 단서 먼저 제시→선택). 값선택 '사용 중' 취소선. 테스트 30개·tsc 클린
-- 07-03 00:00 — 스토리 서사 대폭 확장: 12테마 템플릿 + 손글씨 20편 intros·briefs 재작성. tsc 클린
+- 07-04 10:05 — GitHub public repo 생성(takwonkim/logic-game) + 전체 커밋 push + Pages 활성화. Actions 배포 성공, https://takwonkim.github.io/logic-game/ HTTP 200 확인
+- 07-04 09:50 — Pages 배포 설정 커밋(3b76020): app.json baseUrl + .github/workflows/deploy.yml(테스트→빌드→배포)
+- 07-04 03:47 — Profile Perfect 벤치마킹 반영: 상식 서술 단서(desc, 11풀×7값+knowledgePct) + 프로필 카드 보드 + 관계단서 가중 강화 + 단서 단어에 아이콘 + 번역투 문구 정리. 테스트 41개·tsc 클린
+- 07-03 11:20 — 순서형 비교 단서(cmp) 신규: 가격/요일/행성/나이대 순위 비교. engine+session 배선, age 풀+2테마. 테스트 35개·tsc 클린
+- 07-03 00:40 — SVG 삽화(SceneArt) 컷신 적용. 지목 퀴즈 개편. 테스트 30개·tsc 클린
