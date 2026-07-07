@@ -65,8 +65,12 @@ export function clueText(c: Constraint, ctx: ClueCtx): string {
       const b = valName(ctx, { cat: c.catB, val: c.valB });
       return `${qAnd(a)} ${qSubj(b)} 양 끝에 있어요.`;
     }
-    case 'count':
-      return `${q(valName(ctx, { cat: c.cat, val: c.val }))}인 ${topic(ctx.entityLabel)} ${c.k}개예요.`;
+    case 'count': {
+      // 세는말(명/마리/개)은 엔티티마다 달라서, 엔티티 무관한 고유어 수사로 센다("둘이에요").
+      const NATIVE = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
+      const num = NATIVE[c.k] ?? `${c.k}개`;
+      return `${q(valName(ctx, { cat: c.cat, val: c.val }))}인 ${topic(ctx.entityLabel)} ${cop(num)}.`;
+    }
     case 'oneof': {
       const parts = c.options.map((o) => {
         const label = catLabel(ctx, o);
