@@ -4,6 +4,7 @@ import { TopBar } from '../ui/TopBar';
 import { Board } from '../ui/Board';
 import { ClueTray } from '../ui/ClueTray';
 import { ValueSheet } from '../ui/ValueSheet';
+import { WinBurst } from '../ui/WinBurst';
 import { useGame, goToDecision } from '../state/gameStore';
 import { theme } from '../theme';
 
@@ -91,6 +92,7 @@ export function GameScreen() {
       </View>
 
       <ValueSheet />
+      <WinBurst visible={won} />
     </View>
   );
 }

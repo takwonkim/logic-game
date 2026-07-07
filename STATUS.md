@@ -1,6 +1,6 @@
 # STATUS — logic_game
 
-_마지막 업데이트: 2026-07-04 10:05_
+_마지막 업데이트: 2026-07-08 00:36_
 
 ## 지금 상태
 
@@ -8,27 +8,29 @@ _마지막 업데이트: 2026-07-04 10:05_
 - **Profile Perfect(Lion Studios) 모티브** — 상식 서술 단서, 프로필 카드 보드, 관계단서 중심 가중치.
 - 찍기 없이 풀림 보장 + 자동 단서공개 + 값선택 팝오버 + 메모 + 양판소 서사 + 햅틱·사운드·애니메이션 + 난이도 단조.
 - 엔진 + UI + 스토리 100개 + EAS + 아이콘 + 접근성. 테스트 41개·tsc 클린.
-- **웹 배포 완료**: https://takwonkim.github.io/logic-game/ (GitHub Pages).
-- git: remote = github.com/takwonkim/logic-game (public). main push 시 Actions가 테스트→빌드→배포 자동 실행.
+- **웹 배포 완료**: https://takwonkim.github.io/logic-game/ (GitHub Pages, main).
+- **레퍼런스 정밀 비교 완료**(07-07): 실제 플레이 303p PDF(example/) 전수 분석 + 배포본 실플레이 대조.
+- **작업 중 브랜치 `feature/quick-wins`**: 비교에서 도출한 quick win 4종 구현 완료(아래 최근 변경). tsc·41테스트 통과 + 웹 확인. **아직 main 미머지·미push.**
 
 ## 마지막 결정
 
 - **GitHub public repo + Pages 배포** (사용자 승인: 코드 공개 OK, 커밋의 Claude 트레일러도 그대로 유지).
-- 진행도는 AsyncStorage(웹=localStorage) — 브라우저별 저장, 계정 동기화 없음. 중간 판 상태는 미저장이나 시드 고정이라 같은 판 재생성.
-- Pages 경로: app.json `experiments.baseUrl: "/logic-game"` (repo명과 일치해야 함).
+- 진행도는 AsyncStorage(웹=localStorage) — 브라우저별 저장, 계정 동기화 없음. 시드 고정이라 같은 판 재생성.
 - 상식 서술(desc)은 콘텐츠+세션 레이어 문장 치환만 — 엔진 무변경. desc 치환 값엔 아이콘 금지(답 누출).
-- 보드는 엔티티별 프로필 카드 가로 배열, 카드 좌→우 = 위치 단서 순서. 메모 유지.
+- 보드는 엔티티별 프로필 카드 가로 배열, 카드 좌→우 = 위치 단서 순서. **그리드 뷰는 옵션(토글)으로 추가** — 카드가 기본.
+- **비교 요지**: 뼈대 동일. 내 우위=엔진 엄밀성·양판소 서사·자연스러운 한국어. 레퍼런스 우위=juice·퍼즐 다양성(중복/디코이/다중값)·F2P 수익화 풀스택. 레퍼런스 약점=기계번역 한국어.
 
 ## 다음 할 일
 
-- [ ] (사용자) 배포 주소에서 새 카드 UI·상식 단서 확인 → 밸런스/문구 피드백.
-- [ ] (선택) 데일리 챌린지(날짜=시드 한 줄), 순서형 풀 확장.
+- [ ] `feature/quick-wins` 사용자 리뷰 → main 머지 여부 결정(현재 미push).
+- [ ] 퍼즐 다양성: 값 중복 허용/디코이/다중값 변형(유일해·무추측 보장 유지) · 카운팅 제약 타입.
+- [ ] 방향 결정: 프리미엄 유지 vs F2P 전환. F2P면 데일리(날짜=시드)→무한모드→(덜 침습적) 광고제거 IAP 순.
 - [ ] (사용자) EAS 로그인 후 `npm run build:preview` 실기기 확인 → 스토어 제출.
 
 ## 최근 5개 변경 (최신순)
 
-- 07-04 10:05 — GitHub public repo 생성(takwonkim/logic-game) + 전체 커밋 push + Pages 활성화. Actions 배포 성공, https://takwonkim.github.io/logic-game/ HTTP 200 확인
-- 07-04 09:50 — Pages 배포 설정 커밋(3b76020): app.json baseUrl + .github/workflows/deploy.yml(테스트→빌드→배포)
-- 07-04 03:47 — Profile Perfect 벤치마킹 반영: 상식 서술 단서(desc, 11풀×7값+knowledgePct) + 프로필 카드 보드 + 관계단서 가중 강화 + 단서 단어에 아이콘 + 번역투 문구 정리. 테스트 41개·tsc 클린
-- 07-03 11:20 — 순서형 비교 단서(cmp) 신규: 가격/요일/행성/나이대 순위 비교. engine+session 배선, age 풀+2테마. 테스트 35개·tsc 클린
-- 07-03 00:40 — SVG 삽화(SceneArt) 컷신 적용. 지목 퀴즈 개편. 테스트 30개·tsc 클린
+- 07-08 00:36 — quick win 4종 구현(feature/quick-wins): ①웹 반응형(App 프레임 maxWidth 560 중앙정렬) ②승리 연출(WinBurst 파티클) ③아바타 시각 축적(카드 헤더 배지 스트립+완성 ✓) ④정렬 그리드 뷰 토글(TopBar ▦/▤, GridBoard, gameStore viewMode). tsc·41테스트 통과, 웹 육안 확인.
+- 07-07 23:49 — 레퍼런스(Profile Perfect류) 303p 플레이 PDF 전수 판독(7구간) + 배포본 실플레이 대조 → 정밀 비교·갭 백로그 도출.
+- 07-04 10:05 — GitHub public repo + Pages 활성화. Actions 배포 성공, HTTP 200 확인.
+- 07-04 03:47 — Profile Perfect 벤치마킹 반영: 상식 서술 단서(desc) + 프로필 카드 보드 + 관계단서 가중. 테스트 41개.
+- 07-03 11:20 — 순서형 비교 단서(cmp) 신규. engine+session 배선. 테스트 35개.

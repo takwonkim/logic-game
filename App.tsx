@@ -26,28 +26,32 @@ export default function App() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
-      {!ready ? (
-        <View style={styles.center}>
-          <Text style={styles.loading}>🧩</Text>
-        </View>
-      ) : (
-        <>
-          {screen === 'home' && <HomeScreen />}
-          {screen === 'storySelect' && <StorySelectScreen />}
-          {screen === 'difficulty' && <DifficultyPicker />}
-          {screen === 'game' && <GameScreen />}
-          {screen === 'decision' && <DecisionScene />}
-          {screen === 'cutscene' && <Cutscene />}
-          {screen === 'result' && <ResultScreen />}
-          {screen === 'gameover' && <GameOver />}
-        </>
-      )}
+      {/* 넓은(웹/태블릿) 화면에서 폰 폭 컬럼으로 중앙 정렬 — 모바일에선 전체 폭. */}
+      <View style={styles.frame}>
+        {!ready ? (
+          <View style={styles.center}>
+            <Text style={styles.loading}>🧩</Text>
+          </View>
+        ) : (
+          <>
+            {screen === 'home' && <HomeScreen />}
+            {screen === 'storySelect' && <StorySelectScreen />}
+            {screen === 'difficulty' && <DifficultyPicker />}
+            {screen === 'game' && <GameScreen />}
+            {screen === 'decision' && <DecisionScene />}
+            {screen === 'cutscene' && <Cutscene />}
+            {screen === 'result' && <ResultScreen />}
+            {screen === 'gameover' && <GameOver />}
+          </>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bg },
+  frame: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loading: { fontSize: 64 },
 });
