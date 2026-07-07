@@ -51,6 +51,9 @@ export function ValueSheet() {
   const cat = session.cats[selected.cat];
   const current = board[selected.cat][selected.ent];
   const marks = memo[selected.cat][selected.ent];
+  // 유니크 카테고리만 라틴 가드(값 중복 금지)를 건다. 중복/디코이 카테고리는 같은 값을
+  // 여러 칸이 가질 수 있으므로 막지 않는다(정답 여부는 즉시 채점이 판단).
+  const isUnique = session.shape.unique[selected.cat];
 
   // 같은 행(카테고리)에서 다른 칸이 이미 쓴 값들.
   const usedByOthers = new Set<number>();
@@ -77,8 +80,8 @@ export function ValueSheet() {
         {cat.values.map((v, idx) => {
           const picked = current === idx;
           const memoed = marks[idx];
-          // 같은 카테고리(행)의 다른 칸이 이미 이 값을 쓰고 있으면 값 지정 불가(라틴 방진).
-          const usedElsewhere = usedByOthers.has(idx);
+          // 유니크 카테고리에서만: 다른 칸이 이미 이 값을 쓰면 지정 불가(라틴 방진).
+          const usedElsewhere = isUnique && usedByOthers.has(idx);
           const disabled = usedElsewhere && !memoMode && !picked;
           return (
             <Pressable

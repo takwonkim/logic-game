@@ -43,8 +43,10 @@ function buildSolution(shape: Shape, rng: RNG): Solution {
   const sol: Solution = [];
   for (let c = 0; c < shape.K; c++) {
     if (shape.unique[c]) {
-      const a = Array.from({ length: shape.N }, (_, i) => i);
-      sol[c] = rng.shuffle(a); // sol[c][ent] = val, 값이 엔티티마다 서로 다른 순열
+      // 유니크(all-different): pool 에서 서로 다른 N개를 뽑아 배치. pool=N 이면 순열,
+      // pool>N 이면 나머지는 정답에서 안 쓰이는 디코이(injective).
+      const vals = Array.from({ length: shape.pool[c] }, (_, i) => i);
+      sol[c] = rng.shuffle(vals).slice(0, shape.N);
     } else {
       sol[c] = Array.from({ length: shape.N }, () => rng.int(shape.pool[c]));
     }

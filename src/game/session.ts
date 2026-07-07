@@ -3,6 +3,8 @@
 
 import {
   Constraint,
+  Shape,
+  RNG,
   generate,
   clueText,
   ClueCtx,
@@ -28,7 +30,7 @@ export type Session = {
   entityLabel: string;
   entityNames: string[];
   cats: SessionCat[];
-  solution: number[][]; // pos[cat][val] = ent
+  shape: Shape; // 카테고리별 pool·유니크(중복/디코이) 구조
   solutionByEnt: number[][]; // [cat][ent] = val
   constraints: Constraint[]; // 공개 순서
   clueTexts: string[];
@@ -66,6 +68,38 @@ export function seedFor(storyId: string, caseIndex: number, flavor: Flavor, salt
   return h >>> 0;
 }
 
+// Shape 구성: cat0·cat1·순서형(cmp)은 유니크 앵커(위치 단서의 기준), 나머지 슬롯에만
+// 난이도의 nonLatin 오프셋으로 비-라틴(중복 pool<N / 디코이 pool>N)을 배정한다.
+function buildShape(
+  N: number,
+  K: number,
+  chosen: Case['categories'],
+  ordinalCats: number[],
+  nonLatin: number[],
+  rng: RNG
+): Shape {
+  const unique = new Array<boolean>(K).fill(true);
+  const pool = new Array<number>(K).fill(N);
+  const anchors = new Set<number>([0]);
+  if (K >= 2) anchors.add(1);
+  for (const o of ordinalCats) anchors.add(o);
+
+  const slots: number[] = [];
+  for (let c = 0; c < K; c++) if (!anchors.has(c)) slots.push(c);
+  rng.shuffle(slots);
+
+  nonLatin.forEach((off, i) => {
+    if (i >= slots.length) return; // 비-라틴 슬롯 부족 → 조용히 스킵(더 라틴해질 뿐)
+    const c = slots[i];
+    const maxVals = chosen[c].values.length; // 콘텐츠가 실제로 가진 값 수(≤7)
+    const p = clamp(N + off, 2, maxVals);
+    if (p === N) return; // 값 부족으로 오프셋이 안 먹으면 유니크 유지
+    unique[c] = false;
+    pool[c] = p;
+  });
+  return { N, K, pool, unique };
+}
+
 export function buildSession(
   storyId: string,
   c: Case,
@@ -83,25 +117,38 @@ export function buildSession(
   const N = clamp(nTarget, 3, Math.min(availEnts, minVals));
   const K = clamp(kTarget, 2, c.categories.length);
 
-  const cats: SessionCat[] = c.categories.slice(0, K).map((cat) => ({
-    key: cat.key,
-    label: cat.label,
-    values: cat.values.slice(0, N),
-  }));
+  const chosen = c.categories.slice(0, K); // 값 슬라이스 전(디코이는 N 보다 많은 값이 필요)
   const entityNames = c.entityNames.slice(0, N);
 
-  // 순서형 카테고리(값 index = 순위): key 로 판정. cmp 단서 생성에 넘긴다.
-  const ordinalCats = cats
+  // 순서형 카테고리(값 index = 순위): key 로 판정. cmp 단서 생성 + 유니크 앵커 지정에 쓴다.
+  const ordinalCats = chosen
     .map((cat, i) => (ORDINAL_ORDER[cat.key] ? i : -1))
     .filter((i) => i >= 0);
 
-  const puzzle = generate({ N, K, weights: spec.weights, rng, ordinalCats }, 12);
+  const shape = buildShape(N, K, chosen, ordinalCats, spec.nonLatin, rng);
+
+  // 값은 카테고리별 pool 만큼 노출한다(디코이면 N 보다 많다).
+  const cats: SessionCat[] = chosen.map((cat, i) => ({
+    key: cat.key,
+    label: cat.label,
+    values: cat.values.slice(0, shape.pool[i]),
+  }));
+
+  const puzzle = generate({ shape, weights: spec.weights, rng, ordinalCats }, 12);
   if (!puzzle) {
-    // 폴백: 더 순한 파라미터로 최소 퍼즐.
-    const easy = generate({ N: 3, K: 2, weights: DIFFICULTY.kind.weights, rng }, 12)!;
-    return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, 3, 2, cats.slice(0, 2), entityNames.slice(0, 3), easy);
+    // 폴백: 최소 라틴 퍼즐(전부 유니크).
+    const N0 = 3;
+    const K0 = 2;
+    const fbShape: Shape = { N: N0, K: K0, pool: [N0, N0], unique: [true, true] };
+    const fbCats: SessionCat[] = chosen.slice(0, K0).map((cat) => ({
+      key: cat.key,
+      label: cat.label,
+      values: cat.values.slice(0, N0),
+    }));
+    const easy = generate({ shape: fbShape, weights: DIFFICULTY.kind.weights, rng }, 12)!;
+    return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, fbCats, entityNames.slice(0, N0), easy);
   }
-  return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, N, K, cats, entityNames, puzzle);
+  return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, cats, entityNames, puzzle);
 }
 
 function buildFromPuzzle(
@@ -110,14 +157,13 @@ function buildFromPuzzle(
   caseIndex: number,
   flavor: Flavor,
   seed: number,
-  N: number,
-  K: number,
   cats: SessionCat[],
   entityNames: string[],
-  puzzle: { solution: number[][]; constraints: Constraint[] }
+  puzzle: { shape: Shape; solution: number[][]; constraints: Constraint[] }
 ): Session {
   const spec = DIFFICULTY[flavor];
   const rng = makeRng(seed ^ 0x9e3779b9);
+  const { N, K } = puzzle.shape;
 
   // 단서 문장용 표시 이름: 일부 값은 상식 서술로 바꿔 부른다(잠금 rng 와 분리된 스트림).
   const names = knowledgeNames(cats, spec.knowledgePct, makeRng(seed ^ 0x51f15e5d));
@@ -132,12 +178,8 @@ function buildFromPuzzle(
   };
   const clueTexts = puzzle.constraints.map((cn) => clueText(cn, clueCtx));
 
-  // solution[cat][val]=ent → solutionByEnt[cat][ent]=val
-  const solutionByEnt: number[][] = [];
-  for (let cat = 0; cat < K; cat++) {
-    solutionByEnt[cat] = new Array(N);
-    for (let val = 0; val < N; val++) solutionByEnt[cat][puzzle.solution[cat][val]] = val;
-  }
+  // 새 모델의 정답은 이미 엔티티-인덱스(sol[cat][ent]=val).
+  const solutionByEnt = puzzle.solution;
 
   // 자물쇠(선공개) 셀 선택: 난이도 lock 수만큼 무작위.
   const lockCount = clamp(
@@ -159,7 +201,7 @@ function buildFromPuzzle(
     entityLabel: c.entityLabel,
     entityNames,
     cats,
-    solution: puzzle.solution,
+    shape: puzzle.shape,
     solutionByEnt,
     constraints: puzzle.constraints,
     clueTexts,

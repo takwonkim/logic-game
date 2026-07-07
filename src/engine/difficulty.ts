@@ -18,6 +18,10 @@ export type FlavorSpec = {
   weights: Weights;
   // 단서 속 값 이름을 상식 서술(desc)로 바꿔 부를 확률("멍멍 짖는 동물").
   knowledgePct: number;
+  // 비-유니크(중복/디코이) 카테고리들의 pool 오프셋. 항목 1개 = 비-유니크 축 1개.
+  // 음수 = 중복(pool<N, 값이 겹침), 양수 = 디코이(pool>N, 안 쓰는 값). 빈 배열 = 전부 라틴.
+  // cat0·cat1·순서형(cmp) 축은 앵커라 항상 유니크 → 그 외 슬롯에만 적용.
+  nonLatin: number[];
 };
 
 export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
@@ -33,6 +37,7 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     restartScope: 'case',
     weights: { pos: 3, same: 6, end: 4, neg: 2, nbr: 3 },
     knowledgePct: 0,
+    nonLatin: [],
   },
   mild: {
     revealPct: 0.5,
@@ -46,6 +51,7 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     // 순한맛: 직접단서 비중을 남기되 관계형(same/diff)을 섞는다. 보통맛보다 관계형 비중이 낮아야 함.
     weights: { pos: 4, same: 4, end: 3, neg: 3, diff: 3, nbr: 3, left: 2 },
     knowledgePct: 0.15,
+    nonLatin: [],
   },
   normal: {
     revealPct: 0.4,
@@ -56,8 +62,10 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     hearts: 3,
     wrongCount: 'attempt',
     restartScope: 'case',
-    weights: { pos: 2, same: 6, end: 2, diff: 4, neg: 3, nbr: 4, left: 4, cmp: 5 },
+    weights: { pos: 2, same: 6, end: 2, diff: 4, neg: 3, nbr: 4, left: 4, cmp: 5, count: 5 },
     knowledgePct: 0.3,
+    // 중복 1축: "둘이 같은 값"을 처음 도입(+count 단서).
+    nonLatin: [-1],
   },
   spicy: {
     revealPct: 0.25,
@@ -79,8 +87,11 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
       dist: 5,
       between: 4,
       cmp: 5,
+      count: 5,
     },
     knowledgePct: 0.45,
+    // 중복 1축 + 디코이 1축(안 쓰는 값).
+    nonLatin: [-1, 1],
   },
   hell: {
     revealPct: 0.15,
@@ -105,8 +116,11 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
       ends: 4,
       cmp: 5,
       oneof: 3,
+      count: 4,
     },
     knowledgePct: 0.6,
+    // 중복 1축 + 디코이 1축(레퍼런스 하드급 비-라틴; '없음' 축은 다음 패스).
+    nonLatin: [-1, 1],
   },
 };
 

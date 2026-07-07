@@ -87,10 +87,9 @@ function emptyBoard(K: number, N: number): Board {
 function falseGrid(K: number, N: number): boolean[][] {
   return Array.from({ length: K }, () => new Array(N).fill(false));
 }
-function memoGrid(K: number, N: number): boolean[][][] {
-  return Array.from({ length: K }, () =>
-    Array.from({ length: N }, () => new Array(N).fill(false))
-  );
+// 메모 배열: memo[cat][ent][val]. val 차원은 카테고리별 pool 크기(디코이는 N 보다 큼).
+function memoGrid(pools: number[], N: number): boolean[][][] {
+  return pools.map((p) => Array.from({ length: N }, () => new Array(p).fill(false)));
 }
 
 const ORDER: Flavor[] = ['kind', 'mild', 'normal', 'spicy', 'hell'];
@@ -153,7 +152,7 @@ export const useGame = create<State>((set, get) => ({
       session,
       board,
       locked,
-      memo: memoGrid(session.K, session.N),
+      memo: memoGrid(session.shape.pool, session.N),
       hearts: spec.hearts,
       hints: spec.hints,
       revealed: initialRevealCount(session),
@@ -272,7 +271,7 @@ export const useGame = create<State>((set, get) => ({
     let revealed = get().revealed;
     let added = 0;
     while (revealed < T) {
-      const grid = deduceGrid(session.constraints.slice(0, revealed), session.N, session.K);
+      const grid = deduceGrid(session.constraints.slice(0, revealed), session.shape);
       let forcedEmpty = false;
       let anyUndetermined = false;
       for (let cat = 0; cat < session.K; cat++)
