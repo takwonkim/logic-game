@@ -1,13 +1,19 @@
-// 제약식(constraint) 정의 + 정답 검증(satisfies).
+// 제약식(constraint) 정의 + 정답 검증(satisfies). 비-라틴 지원(값 중복·디코이).
 //
-// 도메인 모델:
+// 도메인 모델(재설계):
 //   - 엔티티(entity) N개: 화면의 열. index 0 = 맨 왼쪽.
-//   - 카테고리(category) K개: 화면의 행.
-//   - 각 카테고리는 N개의 서로 다른 값을 가지며, 엔티티마다 1:1 배정(라틴 방진).
+//   - 카테고리(category) K개: 화면의 행. 카테고리 c 는 pool[c]개의 값을 가진다.
+//   - 각 엔티티는 카테고리마다 값 하나를 가진다: sol[cat][ent] = val.
+//   - unique[c] = true  → 값이 엔티티마다 서로 다름(정체성 앵커, pool[c] = N 인 순열).
+//                 false → 값 중복 허용 + 디코이(정답에서 안 쓰이는 값) 허용.
 //
-// 정답(Solution) 표현: pos[cat][val] = ent
-//   "카테고리 cat 의 값 val 을 가진 엔티티의 index".
-//   고정 cat 에 대해 pos[cat] 은 0..N-1 의 순열.
+// 앵커 규칙(모호성 방지):
+//   - 위치형(left/nbr/dist/between/end/ends/cmp/diff)의 값 참조는 unique 카테고리만.
+//     (중복 카테고리 값은 "그 값을 가진 엔티티"가 유일하지 않아 뜻이 흐려짐)
+//   - same 은 a 를 unique 앵커로 두고 b 는 unique/중복 모두 허용("A의 X는 Y다").
+//   - 중복 카테고리는 pos/neg/count/(same 의 b) 로만 다룬다.
+
+export type Shape = { N: number; K: number; pool: number[]; unique: boolean[] };
 
 export type Ref = { cat: number; val: number };
 
@@ -16,99 +22,113 @@ export type Constraint =
   | { t: 'pos'; cat: number; val: number; ent: number }
   // 엔티티 ent 의 cat ≠ val
   | { t: 'neg'; cat: number; val: number; ent: number }
-  // 같은 엔티티가 a, b 를 동시에 가진다
+  // 같은 엔티티가 a, b 를 동시에 가진다 (a = unique 앵커)
   | { t: 'same'; a: Ref; b: Ref }
-  // a 와 b 는 서로 다른 엔티티
+  // a 와 b 는 서로 다른 엔티티 (둘 다 unique)
   | { t: 'diff'; a: Ref; b: Ref }
-  // a 의 엔티티가 b 보다 왼쪽 (index a < b)
+  // a 의 엔티티가 b 보다 왼쪽 (index a < b) (둘 다 unique)
   | { t: 'left'; a: Ref; b: Ref }
-  // a, b 는 바로 옆 (|i − j| = 1)
+  // a, b 는 바로 옆 (|i − j| = 1) (둘 다 unique)
   | { t: 'nbr'; a: Ref; b: Ref }
-  // a, b 는 정확히 d 열 떨어짐 (|i − j| = d)
+  // a, b 는 정확히 d 열 떨어짐 (|i − j| = d) (둘 다 unique)
   | { t: 'dist'; a: Ref; b: Ref; d: number }
-  // mid 가 x, y 사이 (index 상으로 strict)
+  // mid 가 x, y 사이 (index strict) (셋 다 unique)
   | { t: 'between'; mid: Ref; x: Ref; y: Ref }
-  // a 엔티티가 b 엔티티보다 순서형 카테고리 ocat 에서 순위(값 index)가 낮다.
-  // 예: 가격이 순서형이면 "'빨강'은 '파랑'보다 (가격이) 더 저렴해요".
+  // a 엔티티가 b 엔티티보다 순서형 카테고리 ocat 에서 순위(값 index)가 낮다 (a,b,ocat unique)
   | { t: 'cmp'; ocat: number; a: Ref; b: Ref }
-  // val 엔티티가 맨 왼/오른쪽 끝
+  // val 엔티티가 맨 왼/오른쪽 끝 (unique)
   | { t: 'end'; cat: number; val: number; side: 'first' | 'last' }
-  // 두 값이 양 끝 (순서 무관)
+  // 두 값이 양 끝 (순서 무관) (둘 다 unique)
   | { t: 'ends'; catA: number; valA: number; catB: number; valB: number }
+  // 카테고리 cat 에서 값 val 을 가진 엔티티가 정확히 k 개 (중복 카테고리 pin)
+  | { t: 'count'; cat: number; val: number; k: number }
   // 옵션 중 정확히 k 개만 참
   | { t: 'oneof'; options: { cat: number; val: number; ent: number }[]; k: number };
 
-export type Solution = number[][]; // pos[cat][val] = ent
+// 정답: sol[cat][ent] = val.
+export type Solution = number[][];
 
-export function entOf(pos: Solution, r: Ref): number {
-  return pos[r.cat][r.val];
-}
-
-// 엔티티 ent 가 카테고리 cat 에서 가진 값 index (pos 의 역매핑).
-export function valAt(pos: Solution, cat: number, ent: number): number {
-  const row = pos[cat];
-  for (let v = 0; v < row.length; v++) if (row[v] === ent) return v;
+// ref.val 을 가진 엔티티 index. unique 카테고리에선 유일. 없으면(디코이) -1.
+export function entOf(sol: Solution, r: Ref): number {
+  const row = sol[r.cat];
+  for (let e = 0; e < row.length; e++) if (row[e] === r.val) return e;
   return -1;
 }
 
-// 완전 배치(pos)에 대해 제약식이 참인지 검증. N 은 엔티티 수(END 판정에 필요).
-export function satisfies(c: Constraint, pos: Solution, N: number): boolean {
+// 엔티티 ent 가 카테고리 cat 에서 가진 값.
+export function valAt(sol: Solution, cat: number, ent: number): number {
+  return sol[cat][ent];
+}
+
+// 카테고리 cat 에서 값 val 을 가진 엔티티 수.
+export function countVal(sol: Solution, cat: number, val: number): number {
+  let n = 0;
+  const row = sol[cat];
+  for (let e = 0; e < row.length; e++) if (row[e] === val) n++;
+  return n;
+}
+
+// 완전 배치(sol)에 대해 제약식이 참인지 검증. N 은 엔티티 수(END 판정에 필요).
+export function satisfies(c: Constraint, sol: Solution, N: number): boolean {
   switch (c.t) {
     case 'pos':
-      return pos[c.cat][c.val] === c.ent;
+      return sol[c.cat][c.ent] === c.val;
     case 'neg':
-      return pos[c.cat][c.val] !== c.ent;
-    case 'same':
-      return entOf(pos, c.a) === entOf(pos, c.b);
+      return sol[c.cat][c.ent] !== c.val;
+    case 'same': {
+      const e = entOf(sol, c.a);
+      return e >= 0 && sol[c.b.cat][e] === c.b.val;
+    }
     case 'diff':
-      return entOf(pos, c.a) !== entOf(pos, c.b);
+      return entOf(sol, c.a) !== entOf(sol, c.b);
     case 'left':
-      return entOf(pos, c.a) < entOf(pos, c.b);
+      return entOf(sol, c.a) < entOf(sol, c.b);
     case 'nbr':
-      return Math.abs(entOf(pos, c.a) - entOf(pos, c.b)) === 1;
+      return Math.abs(entOf(sol, c.a) - entOf(sol, c.b)) === 1;
     case 'dist':
-      return Math.abs(entOf(pos, c.a) - entOf(pos, c.b)) === c.d;
+      return Math.abs(entOf(sol, c.a) - entOf(sol, c.b)) === c.d;
     case 'between': {
-      const m = entOf(pos, c.mid);
-      const x = entOf(pos, c.x);
-      const y = entOf(pos, c.y);
+      const m = entOf(sol, c.mid);
+      const x = entOf(sol, c.x);
+      const y = entOf(sol, c.y);
       return Math.min(x, y) < m && m < Math.max(x, y);
     }
     case 'cmp':
-      return valAt(pos, c.ocat, entOf(pos, c.a)) < valAt(pos, c.ocat, entOf(pos, c.b));
+      return valAt(sol, c.ocat, entOf(sol, c.a)) < valAt(sol, c.ocat, entOf(sol, c.b));
     case 'end':
-      return pos[c.cat][c.val] === (c.side === 'first' ? 0 : N - 1);
+      return entOf(sol, { cat: c.cat, val: c.val }) === (c.side === 'first' ? 0 : N - 1);
     case 'ends': {
-      const a = pos[c.catA][c.valA];
-      const b = pos[c.catB][c.valB];
+      const a = entOf(sol, { cat: c.catA, val: c.valA });
+      const b = entOf(sol, { cat: c.catB, val: c.valB });
       return (a === 0 && b === N - 1) || (a === N - 1 && b === 0);
     }
+    case 'count':
+      return countVal(sol, c.cat, c.val) === c.k;
     case 'oneof': {
       let n = 0;
-      for (const o of c.options) if (pos[o.cat][o.val] === o.ent) n++;
+      for (const o of c.options) if (sol[o.cat][o.ent] === o.val) n++;
       return n === c.k;
     }
   }
 }
 
-export function satisfiesAll(cs: Constraint[], pos: Solution, N: number): boolean {
-  for (const c of cs) if (!satisfies(c, pos, N)) return false;
+export function satisfiesAll(cs: Constraint[], sol: Solution, N: number): boolean {
+  for (const c of cs) if (!satisfies(c, sol, N)) return false;
   return true;
 }
 
 // 플레이어 보드: board[cat][ent] = val | null.
 export type Board = (number | null)[][];
 
-// board 에서 카테고리 cat 의 값 val 을 가진 엔티티 index. 아직 안 놓였으면 null.
+// board 에서 카테고리 cat 의 값 val 을 가진 (첫) 엔티티 index. 없으면 null.
 function entWith(board: Board, cat: number, val: number): number | null {
   const row = board[cat];
   for (let e = 0; e < row.length; e++) if (row[e] === val) return e;
   return null;
 }
 
-// '다 쓴 단서' 판정: 단서가 참조하는 값들이 현재 보드에 모두 놓였고, 그 배치가 단서를
-// 만족하는가. 참이면 그 단서는 더 볼 필요가 없다(자동으로 줄긋고 아래로 내림).
-// 참조 칸이 아직 안 채워졌거나(정보 미반영) 어긋나면(모순) false → 계속 활성으로 둔다.
+// '다 쓴 단서' 판정: 단서가 참조하는 값들이 현재 보드에 놓였고 그 배치가 단서를
+// 만족하는가. 참이면 더 볼 필요 없다(줄긋고 내림). 미완성/모순이면 false → 활성 유지.
 export function clueReflected(c: Constraint, board: Board, N: number): boolean {
   const both = (a: Ref, b: Ref): [number, number] | null => {
     const ea = entWith(board, a.cat, a.val);
@@ -123,8 +143,10 @@ export function clueReflected(c: Constraint, board: Board, N: number): boolean {
       return v !== null && v !== c.val;
     }
     case 'same': {
-      const p = both(c.a, c.b);
-      return p !== null && p[0] === p[1];
+      const ea = entWith(board, c.a.cat, c.a.val);
+      if (ea === null) return false;
+      const vb = board[c.b.cat][ea];
+      return vb !== null && vb === c.b.val;
     }
     case 'diff': {
       const p = both(c.a, c.b);
@@ -168,10 +190,18 @@ export function clueReflected(c: Constraint, board: Board, N: number): boolean {
       if (a === null || b === null) return false;
       return (a === 0 && b === N - 1) || (a === N - 1 && b === 0);
     }
+    case 'count': {
+      let n = 0;
+      for (let e = 0; e < N; e++) {
+        if (board[c.cat][e] === null) return false; // 미완성
+        if (board[c.cat][e] === c.val) n++;
+      }
+      return n === c.k;
+    }
     case 'oneof': {
       let n = 0;
       for (const o of c.options) {
-        if (board[o.cat][o.ent] === null) return false; // 참조 칸 미완성
+        if (board[o.cat][o.ent] === null) return false;
         if (board[o.cat][o.ent] === o.val) n++;
       }
       return n === c.k;
