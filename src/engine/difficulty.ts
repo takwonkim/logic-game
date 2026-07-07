@@ -94,10 +94,14 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
     knowledgePct: 0.45,
     // 중복 1축 + 디코이 1축(안 쓰는 값).
     nonLatin: [-1, 1],
+    // 중복 축이 선택적 속성이면 '없음'(spicy 도 hard 계열).
+    allowNone: true,
   },
   hell: {
     revealPct: 0.15,
-    nRange: [6, 7],
+    // N=6 고정: N=7 이면 디코이(pool>N)가 콘텐츠 7값 상한에 걸려 빠진다.
+    // 매 hell 이 중복+디코이+없음을 다 갖추도록(레퍼런스 하드 N6 정렬).
+    nRange: [6, 6],
     kRange: [4, 5],
     lockRange: [2, 3],
     hints: 1,

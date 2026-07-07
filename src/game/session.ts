@@ -129,8 +129,30 @@ export function buildSession(
   const N = clamp(nTarget, 3, Math.min(availEnts, minVals));
   const K = clamp(kTarget, 2, c.categories.length);
 
-  const chosen = c.categories.slice(0, K); // 값 슬라이스 전(디코이는 N 보다 많은 값이 필요)
+  let chosen = c.categories.slice(0, K); // 값 슬라이스 전(디코이는 N 보다 많은 값이 필요)
   const entityNames = c.entityNames.slice(0, N);
+
+  // '없음' 허용 난이도: 스토리에 선택적 속성(단짝동물·부적 등)이 있으면 비앵커 슬롯으로
+  // 끌어와 실제로 '없음' 축이 되게 한다(스토리 자체 카테고리라 테마와 어긋나지 않음).
+  if (spec.allowNone && K >= 3 && !chosen.some((cat, i) => i >= 2 && cat.optional)) {
+    let target = -1; // 순서형·optional 아닌 첫 비앵커 슬롯
+    for (let i = 2; i < K; i++)
+      if (!ORDINAL_ORDER[chosen[i].key] && !chosen[i].optional) {
+        target = i;
+        break;
+      }
+    if (target >= 0) {
+      const anchorOpt = chosen.findIndex((cat, i) => i < 2 && cat.optional);
+      const beyondOpt = c.categories.findIndex((cat, i) => i >= K && cat.optional);
+      if (anchorOpt >= 0) {
+        chosen = chosen.slice();
+        [chosen[target], chosen[anchorOpt]] = [chosen[anchorOpt], chosen[target]]; // 앵커의 optional 을 비앵커로
+      } else if (beyondOpt >= 0) {
+        chosen = chosen.slice();
+        chosen[target] = c.categories[beyondOpt]; // K 밖의 optional 을 끌어옴
+      }
+    }
+  }
 
   // 순서형 카테고리(값 index = 순위): key 로 판정. cmp 단서 생성 + 유니크 앵커 지정에 쓴다.
   const ordinalCats = chosen
