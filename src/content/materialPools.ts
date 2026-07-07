@@ -284,8 +284,13 @@ for (const [poolKey, map] of Object.entries(DESCS)) {
 
 export { DESCS };
 
+// "없음"이 자연스러운 선택적 속성 풀(단짝동물·부적/화물은 안 가질 수 있음).
+const OPTIONAL_POOLS = new Set<keyof typeof POOLS>(['animal', 'gem']);
+
 export function cat(key: string, label: string, poolKey: keyof typeof POOLS): Category {
-  return { key, label, values: POOLS[poolKey] };
+  const c: Category = { key, label, values: POOLS[poolKey] };
+  if (OPTIONAL_POOLS.has(poolKey)) c.optional = true;
+  return c;
 }
 
 // 풀별 기본 카테고리 라벨(테마에서 덮어쓸 수 있음).

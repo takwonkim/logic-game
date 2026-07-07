@@ -22,6 +22,8 @@ export type FlavorSpec = {
   // 음수 = 중복(pool<N, 값이 겹침), 양수 = 디코이(pool>N, 안 쓰는 값). 빈 배열 = 전부 라틴.
   // cat0·cat1·순서형(cmp) 축은 앵커라 항상 유니크 → 그 외 슬롯에만 적용.
   nonLatin: number[];
+  // "없음" 허용: 중복 축이 선택적 속성(단짝동물·부적 등)이면 '없음' 값을 추가한다.
+  allowNone?: boolean;
 };
 
 export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
@@ -119,8 +121,10 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
       count: 4,
     },
     knowledgePct: 0.6,
-    // 중복 1축 + 디코이 1축(레퍼런스 하드급 비-라틴; '없음' 축은 다음 패스).
+    // 중복 1축 + 디코이 1축(레퍼런스 하드급 비-라틴).
     nonLatin: [-1, 1],
+    // 중복 축이 선택적 속성이면 '없음' 값 추가(레퍼런스 액세서리형).
+    allowNone: true,
   },
 };
 

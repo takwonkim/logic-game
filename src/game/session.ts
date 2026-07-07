@@ -31,6 +31,7 @@ export type Session = {
   entityNames: string[];
   cats: SessionCat[];
   shape: Shape; // 카테고리별 pool·유니크(중복/디코이) 구조
+  noneOf: (number | null)[]; // 카테고리별 '없음' 값 index(없으면 null)
   solutionByEnt: number[][]; // [cat][ent] = val
   constraints: Constraint[]; // 공개 순서
   clueTexts: string[];
@@ -70,16 +71,20 @@ export function seedFor(storyId: string, caseIndex: number, flavor: Flavor, salt
 
 // Shape 구성: cat0·cat1·순서형(cmp)은 유니크 앵커(위치 단서의 기준), 나머지 슬롯에만
 // 난이도의 nonLatin 오프셋으로 비-라틴(중복 pool<N / 디코이 pool>N)을 배정한다.
+// allowNone 이면 중복 축이 선택적 속성(단짝동물·부적 등)일 때 '없음' 값을 추가한다.
+// noneOf[c] = 그 카테고리에서 '없음' 값의 index(없으면 null).
 function buildShape(
   N: number,
   K: number,
   chosen: Case['categories'],
   ordinalCats: number[],
   nonLatin: number[],
+  allowNone: boolean,
   rng: RNG
-): Shape {
+): { shape: Shape; noneOf: (number | null)[] } {
   const unique = new Array<boolean>(K).fill(true);
   const pool = new Array<number>(K).fill(N);
+  const noneOf = new Array<number | null>(K).fill(null);
   const anchors = new Set<number>([0]);
   if (K >= 2) anchors.add(1);
   for (const o of ordinalCats) anchors.add(o);
@@ -87,6 +92,8 @@ function buildShape(
   const slots: number[] = [];
   for (let c = 0; c < K; c++) if (!anchors.has(c)) slots.push(c);
   rng.shuffle(slots);
+  // '없음' 허용 시 선택적 속성 슬롯을 앞으로 → 중복 축이 그쪽에 먼저 배정돼 '없음'이 실제로 등장.
+  if (allowNone) slots.sort((a, b) => Number(!!chosen[b].optional) - Number(!!chosen[a].optional));
 
   nonLatin.forEach((off, i) => {
     if (i >= slots.length) return; // 비-라틴 슬롯 부족 → 조용히 스킵(더 라틴해질 뿐)
@@ -96,8 +103,13 @@ function buildShape(
     if (p === N) return; // 값 부족으로 오프셋이 안 먹으면 유니크 유지
     unique[c] = false;
     pool[c] = p;
+    // 중복 축(off<0)이 선택적 속성이면 '없음' 값을 도메인에 추가.
+    if (allowNone && off < 0 && chosen[c].optional) {
+      noneOf[c] = p; // '없음' 인덱스(실제 값 뒤)
+      pool[c] = p + 1;
+    }
   });
-  return { N, K, pool, unique };
+  return { shape: { N, K, pool, unique }, noneOf };
 }
 
 export function buildSession(
@@ -125,14 +137,15 @@ export function buildSession(
     .map((cat, i) => (ORDINAL_ORDER[cat.key] ? i : -1))
     .filter((i) => i >= 0);
 
-  const shape = buildShape(N, K, chosen, ordinalCats, spec.nonLatin, rng);
+  const { shape, noneOf } = buildShape(N, K, chosen, ordinalCats, spec.nonLatin, !!spec.allowNone, rng);
 
-  // 값은 카테고리별 pool 만큼 노출한다(디코이면 N 보다 많다).
-  const cats: SessionCat[] = chosen.map((cat, i) => ({
-    key: cat.key,
-    label: cat.label,
-    values: cat.values.slice(0, shape.pool[i]),
-  }));
+  // 값은 카테고리별 pool 만큼 노출(디코이면 N 보다 많음). '없음' 축이면 실제 값 뒤에 '없음' 추가.
+  const cats: SessionCat[] = chosen.map((cat, i) => {
+    const realCount = noneOf[i] !== null ? (noneOf[i] as number) : shape.pool[i];
+    const values = cat.values.slice(0, realCount);
+    if (noneOf[i] !== null) values.push({ name: '없음', icon: '⊘' });
+    return { key: cat.key, label: cat.label, values };
+  });
 
   const puzzle = generate({ shape, weights: spec.weights, rng, ordinalCats }, 12);
   if (!puzzle) {
@@ -146,9 +159,9 @@ export function buildSession(
       values: cat.values.slice(0, N0),
     }));
     const easy = generate({ shape: fbShape, weights: DIFFICULTY.kind.weights, rng }, 12)!;
-    return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, fbCats, entityNames.slice(0, N0), easy);
+    return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, fbCats, entityNames.slice(0, N0), easy, [null, null]);
   }
-  return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, cats, entityNames, puzzle);
+  return buildFromPuzzle(storyId, c, caseIndex, flavor, seed, cats, entityNames, puzzle, noneOf);
 }
 
 function buildFromPuzzle(
@@ -159,7 +172,8 @@ function buildFromPuzzle(
   seed: number,
   cats: SessionCat[],
   entityNames: string[],
-  puzzle: { shape: Shape; solution: number[][]; constraints: Constraint[] }
+  puzzle: { shape: Shape; solution: number[][]; constraints: Constraint[] },
+  noneOf: (number | null)[]
 ): Session {
   const spec = DIFFICULTY[flavor];
   const rng = makeRng(seed ^ 0x9e3779b9);
@@ -175,6 +189,7 @@ function buildFromPuzzle(
       values: names[i].map((n) => ({ name: n })),
       order: ORDINAL_ORDER[cat.key],
     })),
+    noneVal: noneOf,
   };
   const clueTexts = puzzle.constraints.map((cn) => clueText(cn, clueCtx));
 
@@ -202,6 +217,7 @@ function buildFromPuzzle(
     entityNames,
     cats,
     shape: puzzle.shape,
+    noneOf,
     solutionByEnt,
     constraints: puzzle.constraints,
     clueTexts,

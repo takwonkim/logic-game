@@ -3,7 +3,9 @@
 // desc: 값 이름을 직접 말하지 않고 상식으로 알아맞히게 하는 서술("멍멍 짖는 동물").
 // 단서 문장에서 이름 대신 등장할 수 있다(난이도별 확률). 풀 안에서 유일하게 특정돼야 한다.
 export type MaterialValue = { name: string; icon: string; color?: string; desc?: string };
-export type Category = { key: string; label: string; values: MaterialValue[] };
+// optional: "없음"이 자연스러운 속성(단짝동물·행운부적처럼 안 가질 수 있음).
+// 이런 카테고리는 비-라틴(중복) 축으로 쓰일 때 '없음' 값을 가질 수 있다.
+export type Category = { key: string; label: string; values: MaterialValue[]; optional?: boolean };
 
 // 판 클리어 후 '지목' 정답을 solution 에서 파생하는 규칙.
 export type DecisionRule =

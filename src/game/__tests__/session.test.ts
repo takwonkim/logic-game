@@ -98,3 +98,17 @@ test('비-라틴(중복/디코이)이 상위 난이도에서 실제로 등장한
   }
   expect(nonLatin).toBeGreaterThan(0);
 });
+
+test("'없음'(선택적 속성 부분배치)이 hell 에서 등장한다", () => {
+  let withNone = 0;
+  for (const story of STORIES.slice(0, 50)) {
+    const s = buildSession(story.id, story.cases[5], 5, 'hell', seedFor(story.id, 5, 'hell'));
+    const nc = s.noneOf.findIndex((x) => x !== null);
+    if (nc < 0) continue;
+    withNone++;
+    // '없음'은 그 카테고리 값 목록의 마지막 index, 도메인(pool)에 포함.
+    expect(s.noneOf[nc]).toBe(s.shape.pool[nc] - 1);
+    expect(s.cats[nc].values[s.noneOf[nc] as number].name).toBe('없음');
+  }
+  expect(withNone).toBeGreaterThan(0);
+});

@@ -10,11 +10,15 @@ export type ClueCtx = {
   entityNames: string[];
   // order: 순서형 카테고리의 비교어(값 index 가 낮은 쪽 기준). 예 가격 → '더 저렴해요'.
   cats: { label: string; values: { name: string }[]; order?: { less: string } }[];
+  // noneVal[cat] = 그 카테고리의 '없음' 값 index(없으면 null). 있으면 그 값은 특수 문구.
+  noneVal?: (number | null)[];
 };
 
 const valName = (ctx: ClueCtx, r: Ref) => ctx.cats[r.cat].values[r.val].name;
 const catLabel = (ctx: ClueCtx, r: Ref) => ctx.cats[r.cat].label;
 const entName = (ctx: ClueCtx, i: number) => ctx.entityNames[i];
+// 그 (cat,val) 이 '없음' 값인가.
+const isNone = (ctx: ClueCtx, cat: number, val: number) => !!ctx.noneVal && ctx.noneVal[cat] === val;
 
 // 받침 유무(한글이 아니면 받침 있는 것으로 취급).
 function hasJong(s: string): boolean {
@@ -36,13 +40,19 @@ export function clueText(c: Constraint, ctx: ClueCtx): string {
   switch (c.t) {
     case 'pos': {
       const subject = `${entName(ctx, c.ent)}의 ${catLabel(ctx, c)}`;
+      if (isNone(ctx, c.cat, c.val)) return `${topic(subject)} 없어요.`;
       return `${topic(subject)} ${qCop(valName(ctx, c))}.`;
     }
     case 'neg': {
       const subject = `${entName(ctx, c.ent)}의 ${catLabel(ctx, c)}`;
+      if (isNone(ctx, c.cat, c.val)) return `${topic(subject)} 있어요.`;
       return `${topic(subject)} ${qSubj(valName(ctx, c))} 아니에요.`;
     }
     case 'same':
+      if (isNone(ctx, c.b.cat, c.b.val)) {
+        const bl = catLabel(ctx, c.b);
+        return `${q(valName(ctx, c.a))}인 ${topic(ctx.entityLabel)} ${bl}${hasJong(bl) ? '이' : '가'} 없어요.`;
+      }
       return `${qAnd(valName(ctx, c.a))} ${qTopic(valName(ctx, c.b))} 같은 ${cop(ctx.entityLabel)}.`;
     case 'diff':
       return `${qAnd(valName(ctx, c.a))} ${qTopic(valName(ctx, c.b))} 서로 다른 ${cop(ctx.entityLabel)}.`;
@@ -69,6 +79,8 @@ export function clueText(c: Constraint, ctx: ClueCtx): string {
       // 세는말(명/마리/개)은 엔티티마다 달라서, 엔티티 무관한 고유어 수사로 센다("둘이에요").
       const NATIVE = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
       const num = NATIVE[c.k] ?? `${c.k}개`;
+      if (isNone(ctx, c.cat, c.val))
+        return `${catLabel(ctx, { cat: c.cat, val: c.val })} 없는 ${topic(ctx.entityLabel)} ${cop(num)}.`;
       return `${q(valName(ctx, { cat: c.cat, val: c.val }))}인 ${topic(ctx.entityLabel)} ${cop(num)}.`;
     }
     case 'oneof': {
