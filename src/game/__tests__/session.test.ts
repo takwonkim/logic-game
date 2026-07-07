@@ -16,18 +16,18 @@ function checkSession(storyId: string, c: any, ci: number, flavor: Flavor) {
   const s = buildSession(storyId, c, ci, flavor, seed);
 
   // 유일해로 풀린다
-  const r = solve(s.constraints, s.N, s.K, 2);
+  const r = solve(s.constraints, s.shape, 2);
   expect(r.count).toBe(1);
-  expect(r.solution).toEqual(s.solution);
+  expect(r.solution).toEqual(s.solutionByEnt);
 
   // 찍기 없이 전파(사람 추론)만으로 풀린다
-  const dd = deduce(s.constraints, s.N, s.K);
+  const dd = deduce(s.constraints, s.shape);
   expect(dd.solved).toBe(true);
-  expect(dd.solution).toEqual(s.solution);
+  expect(dd.solution).toEqual(s.solutionByEnt);
 
-  // 라틴 방진 전제: 카테고리 값 개수 == N
+  // 값 개수 == 카테고리별 pool(유니크=N, 중복<N, 디코이>N)
   expect(s.cats.length).toBe(s.K);
-  for (const cat of s.cats) expect(cat.values.length).toBe(s.N);
+  s.cats.forEach((cat, i) => expect(cat.values.length).toBe(s.shape.pool[i]));
   expect(s.entityNames.length).toBe(s.N);
 
   // 자물쇠 셀 범위
@@ -86,4 +86,15 @@ test('정성 스토리 20개 — 5개 맛 전부', () => {
       for (const flavor of FLAVORS) checkSession(story.id, c, ci, flavor);
     });
   }
+});
+
+test('비-라틴(중복/디코이)이 상위 난이도에서 실제로 등장한다', () => {
+  let nonLatin = 0;
+  for (const story of STORIES.slice(0, 15)) {
+    for (const flavor of ['normal', 'spicy', 'hell'] as Flavor[]) {
+      const s = buildSession(story.id, story.cases[5], 5, flavor, seedFor(story.id, 5, flavor));
+      if (s.shape.unique.some((u) => !u)) nonLatin++;
+    }
+  }
+  expect(nonLatin).toBeGreaterThan(0);
 });

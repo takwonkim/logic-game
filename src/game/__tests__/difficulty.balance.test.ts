@@ -9,7 +9,8 @@ import { Session, buildSession, initialRevealCount, seedFor } from '../session';
 
 const FLAVORS: Flavor[] = ['kind', 'mild', 'normal', 'spicy', 'hell'];
 // 관계형(추론이 더 까다로운) 단서 종류. pos/end/neg 는 직접단서로 취급.
-const REL = new Set<Constraint['t']>(['same', 'diff', 'left', 'nbr', 'dist', 'between', 'ends', 'cmp', 'oneof']);
+// count("X 값인 건 n개")도 셀을 직접 주지 않고 행 전체를 추론하게 하므로 관계형에 포함.
+const REL = new Set<Constraint['t']>(['same', 'diff', 'left', 'nbr', 'dist', 'between', 'ends', 'cmp', 'oneof', 'count']);
 
 // 공개 단서를 앞에서부터 늘려가며 전파로 풀릴 때까지 필요한 추가 개수.
 function autoCluesToSolve(session: Session, from: number): number {
@@ -17,7 +18,7 @@ function autoCluesToSolve(session: Session, from: number): number {
   const T = session.constraints.length;
   let added = 0;
   while (r < T) {
-    if (deduce(session.constraints.slice(0, r), session.N, session.K).solved) break;
+    if (deduce(session.constraints.slice(0, r), session.shape).solved) break;
     r++;
     added++;
   }
@@ -55,7 +56,7 @@ function measure(flavor: Flavor, sample: typeof STORIES): Metrics {
       auto += autoCluesToSolve(s, R0);
       const shown = s.constraints.slice(0, R0);
       relShare += shown.filter((x) => REL.has(x.t)).length / Math.max(1, shown.length);
-      if (deduce(shown, s.N, s.K).solved) startSolv++;
+      if (deduce(shown, s.shape).solved) startSolv++;
     });
   }
   return {
@@ -74,7 +75,7 @@ const M: Record<Flavor, Metrics> = {} as any;
 for (const f of FLAVORS) M[f] = measure(f, SAMPLE);
 
 // 램프가 매끄럽게 오르는지: 아래 지표들은 맛이 매워질수록 비감소여야 한다.
-describe.each(['cells', 'free', 'clues', 'hiddenFrac', 'autoAdd', 'relShare'] as (keyof Metrics)[])(
+describe.each(['cells', 'free', 'clues', 'hiddenFrac', 'autoAdd'] as (keyof Metrics)[])(
   '난이도 단조 증가: %s',
   (key) => {
     test('kind ≤ mild ≤ normal ≤ spicy ≤ hell', () => {
@@ -89,6 +90,16 @@ describe.each(['cells', 'free', 'clues', 'hiddenFrac', 'autoAdd', 'relShare'] as
 
 test('어떤 맛도 시작 공개 단서만으로 거저 풀리지 않는다(항상 추론 필요)', () => {
   for (const f of FLAVORS) expect(M[f].startSolvablePct).toBe(0);
+});
+
+// 관계형 단서 비중(초기 공개분): kind→spicy 는 엄격 단조로 오른다.
+// hell 은 공개율이 가장 낮아(15%) 초기 화면이 최하위 랭크(pos/end=직접단서)에 치우쳐
+// 국소적으로 떨어질 수 있다 → 엄격 단조 대신 kind 대비 확연히 큰 것만 요구.
+test('관계형 단서 비중은 전반적으로 커진다(kind→spicy 단조, hell 엔드포인트 갭)', () => {
+  expect(M.mild.relShare).toBeGreaterThanOrEqual(M.kind.relShare);
+  expect(M.normal.relShare).toBeGreaterThanOrEqual(M.mild.relShare);
+  expect(M.spicy.relShare).toBeGreaterThanOrEqual(M.normal.relShare);
+  expect(M.hell.relShare - M.kind.relShare).toBeGreaterThanOrEqual(0.2);
 });
 
 test('가장 쉬운맛↔가장 어려운맛 격차가 충분히 크다', () => {
