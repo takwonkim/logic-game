@@ -65,6 +65,8 @@ export function clueText(c: Constraint, ctx: ClueCtx): string {
       const b = valName(ctx, { cat: c.catB, val: c.valB });
       return `${qAnd(a)} ${qSubj(b)} 양 끝에 있어요.`;
     }
+    case 'count':
+      return `${q(valName(ctx, { cat: c.cat, val: c.val }))}인 ${topic(ctx.entityLabel)} ${c.k}개예요.`;
     case 'oneof': {
       const parts = c.options.map((o) => {
         const label = catLabel(ctx, o);
@@ -97,6 +99,8 @@ export function isUnambiguous(c: Constraint, N: number): boolean {
       return !sameRef(c.a, c.b) && c.a.cat !== c.ocat && c.b.cat !== c.ocat;
     case 'ends':
       return !(c.catA === c.catB && c.valA === c.valB);
+    case 'count':
+      return c.k >= 1 && c.k <= N;
     case 'oneof': {
       const keys = new Set(c.options.map((o) => `${o.cat}:${o.val}`));
       return (
@@ -140,6 +144,8 @@ export function clueKey(c: Constraint): string {
       const [p, qq] = [`${c.catA}.${c.valA}`, `${c.catB}.${c.valB}`].sort();
       return `ends:${p}~${qq}`;
     }
+    case 'count':
+      return `count:${c.cat}.${c.val}:${c.k}`;
     case 'oneof':
       return `oneof${c.k}:${c.options
         .map((o) => `${o.cat}.${o.val}@${o.ent}`)
