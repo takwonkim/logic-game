@@ -13,6 +13,8 @@ type ThemeDef = {
   names: string[]; // ≥10 (7개를 회전 추출)
   catKeys: PoolKey[]; // ≥4 (K 최대 5까지 지원하려면 5 권장)
   labels?: Partial<Record<PoolKey, string>>; // 라벨 오버라이드
+  // '없음'이 자연스러운 축(테마 라벨 기준). 지정된 catKey 는 비-라틴 축일 때 '없음' 가능.
+  optionalKeys?: PoolKey[];
   titles: string[];
   intros: string[];
   outros: string[];
@@ -27,6 +29,7 @@ const THEMES: ThemeDef[] = [
     entityLabel: '용의자',
     names: ['까망', '하양', '노랑', '초록', '파랑', '보라', '주황', '분홍', '회색', '금빛'],
     catKeys: ['day', 'drink', 'mood', 'age', 'color', 'animal'],
+    optionalKeys: ['animal'], // 단짝동물 — "없어요" 자연스러움
     labels: { color: '옷색', mood: '표정', drink: '마신것', age: '나이대' },
     titles: ['사라진 골동 시계', '자정의 초대장', '저택의 열세 번째 방', '지워진 알리바이', '흑막의 티파티'],
     intros: [
@@ -141,6 +144,7 @@ const THEMES: ThemeDef[] = [
     entityLabel: '정거장',
     names: ['도킹 1', '도킹 2', '도킹 3', '도킹 4', '도킹 5', '도킹 6', '도킹 7', '도킹 8', '도킹 9', '도킹 10'],
     catKeys: ['planet', 'color', 'day', 'mood', 'gem'],
+    optionalKeys: ['gem'], // 적재화물 — 빈 도킹 "없어요" 자연스러움
     labels: { color: '패널색', mood: '경보', gem: '적재화물' },
     titles: ['궤도의 미아 신호', '정거장 정전', '뒤섞인 도킹 기록', '심우주 조난', '유성우의 밤'],
     intros: [
@@ -255,6 +259,7 @@ const THEMES: ThemeDef[] = [
     entityLabel: '화단',
     names: ['동문', '서문', '남문', '북문', '연못가', '온실', '분수대', '벤치옆', '아치문', '언덕'],
     catKeys: ['color', 'scent', 'weather', 'animal', 'mood'],
+    optionalKeys: ['animal'], // 찾아온동물 — "안 왔어요/없어요" 자연스러움
     labels: { color: '꽃색', scent: '꽃향', weather: '심은날씨', animal: '찾아온동물' },
     titles: ['비밀의 화단', '사라진 씨앗', '무지개 정원', '한밤의 꽃도둑', '봄의 첫 개화'],
     intros: [
@@ -293,6 +298,7 @@ const THEMES: ThemeDef[] = [
     entityLabel: '자리',
     names: ['1번석', '2번석', '3번석', '4번석', '5번석', '6번석', '7번석', '8번석', '9번석', '10번석'],
     catKeys: ['instrument', 'color', 'mood', 'day', 'gem'],
+    optionalKeys: ['gem'], // 행운부적 — "없어요" 자연스러움
     labels: { color: '의상색', mood: '표정', day: '연습요일', gem: '행운부적' },
     titles: ['사라진 지휘봉', '뒤바뀐 악보', '앙코르의 밤', '첫 협연', '무대 뒤 소동'],
     intros: [
@@ -445,6 +451,7 @@ const THEMES: ThemeDef[] = [
     entityLabel: '마법사',
     names: ['홍염', '창천', '설야', '녹풍', '자수', '금뢰', '흑요', '백광', '청람', '주홍'],
     catKeys: ['spell', 'gem', 'color', 'mood', 'planet'],
+    optionalKeys: ['gem'], // 마정석 — 부적 없이 싸우는 마법사 "없어요" 자연스러움
     labels: { color: '로브색', mood: '기운', gem: '마정석', planet: '수호성' },
     titles: ['마법 대회의 밤', '뒤바뀐 마정석', '사라진 스펠북', '수호성의 예언', '결승전의 균열'],
     intros: [
@@ -494,10 +501,12 @@ function buildCase(theme: ThemeDef, order: number, variation: number): Case {
   const ci = order - 1;
   // 판마다 카테고리 순서를 회전 → 판별 소재가 달라져 변주.
   const keys = rotate(theme.catKeys, ci + variation);
+  const optKeys = new Set(theme.optionalKeys ?? []);
   const categories: Category[] = keys.map((k) => ({
     key: k,
     label: theme.labels?.[k] ?? BASE_LABEL[k],
     values: POOLS[k],
+    optional: optKeys.has(k) || undefined,
   }));
 
   const cat0 = keys[0];
