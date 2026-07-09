@@ -25,10 +25,18 @@ function checkSession(storyId: string, c: any, ci: number, flavor: Flavor) {
   expect(dd.solved).toBe(true);
   expect(dd.solution).toEqual(s.solutionByEnt);
 
-  // 값 개수 == 카테고리별 pool(유니크=N, 중복<N, 디코이>N)
+  // 값 개수 == 카테고리별 pool(유니크=N, 중복<N). 디코이(pool>N)는 없다.
   expect(s.cats.length).toBe(s.K);
   s.cats.forEach((cat, i) => expect(cat.values.length).toBe(s.shape.pool[i]));
   expect(s.entityNames.length).toBe(s.N);
+
+  // "딱 맞게": 픽커에 뜬 모든 값(pool)이 정답에서 최소 1번 쓰인다 — 남는 값 없음(전사).
+  // 그러려면 pool ≤ N 이어야 하고(디코이 금지), 각 값이 solutionByEnt 에 등장해야 한다.
+  for (let cat = 0; cat < s.K; cat++) {
+    expect(s.shape.pool[cat]).toBeLessThanOrEqual(s.N);
+    for (let v = 0; v < s.shape.pool[cat]; v++)
+      expect(s.solutionByEnt[cat].includes(v)).toBe(true);
+  }
 
   // 자물쇠 셀 범위
   for (const lk of s.locks) {
@@ -88,7 +96,7 @@ test('정성 스토리 20개 — 5개 맛 전부', () => {
   }
 });
 
-test('비-라틴(중복/디코이)이 상위 난이도에서 실제로 등장한다', () => {
+test('비-라틴(중복)이 상위 난이도에서 실제로 등장한다', () => {
   let nonLatin = 0;
   for (const story of STORIES.slice(0, 15)) {
     for (const flavor of ['normal', 'spicy', 'hell'] as Flavor[]) {

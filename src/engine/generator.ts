@@ -38,17 +38,20 @@ export type Puzzle = {
   meta: { attempts: number; candidateCount: number };
 };
 
-// 정답 생성: unique 카테고리 = 순열(pool = N 가정), 중복 카테고리 = pool 위 임의 함수.
+// 정답 생성: unique 카테고리 = 순열, 중복 카테고리 = pool 위 전사(surjective) 함수.
+// 전사 보장 → 픽커에 뜬 값이 전부 최소 1번 쓰인다("남는 값" 없음). pool ≤ N 전제(디코이 없음).
 function buildSolution(shape: Shape, rng: RNG): Solution {
   const sol: Solution = [];
   for (let c = 0; c < shape.K; c++) {
+    const p = shape.pool[c];
     if (shape.unique[c]) {
-      // 유니크(all-different): pool 에서 서로 다른 N개를 뽑아 배치. pool=N 이면 순열,
-      // pool>N 이면 나머지는 정답에서 안 쓰이는 디코이(injective).
-      const vals = Array.from({ length: shape.pool[c] }, (_, i) => i);
-      sol[c] = rng.shuffle(vals).slice(0, shape.N);
+      // 유니크(all-different): pool=N 순열.
+      sol[c] = rng.shuffle(Array.from({ length: p }, (_, i) => i)).slice(0, shape.N);
     } else {
-      sol[c] = Array.from({ length: shape.N }, () => rng.int(shape.pool[c]));
+      // 중복 축: 각 값을 최소 1번 깔고(전사) 남은 칸은 무작위로 채운 뒤 섞는다.
+      const arr = Array.from({ length: p }, (_, v) => v);
+      for (let e = p; e < shape.N; e++) arr.push(rng.int(p));
+      sol[c] = rng.shuffle(arr);
     }
   }
   return sol;

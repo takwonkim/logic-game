@@ -18,9 +18,9 @@ export type FlavorSpec = {
   weights: Weights;
   // 단서 속 값 이름을 상식 서술(desc)로 바꿔 부를 확률("멍멍 짖는 동물").
   knowledgePct: number;
-  // 비-유니크(중복/디코이) 카테고리들의 pool 오프셋. 항목 1개 = 비-유니크 축 1개.
-  // 음수 = 중복(pool<N, 값이 겹침), 양수 = 디코이(pool>N, 안 쓰는 값). 빈 배열 = 전부 라틴.
-  // cat0·cat1·순서형(cmp) 축은 앵커라 항상 유니크 → 그 외 슬롯에만 적용.
+  // 비-유니크(중복) 카테고리들의 pool 오프셋. 항목 1개 = 비-유니크 축 1개.
+  // 음수만 사용: 중복(pool<N, 값이 겹치되 전사라 남는 값은 없음). 0/양수(디코이)는 쓰지 않는다.
+  // 빈 배열 = 전부 라틴. cat0·cat1·순서형(cmp) 축은 앵커라 항상 유니크 → 그 외 슬롯에만 적용.
   nonLatin: number[];
   // "없음" 허용: 중복 축이 선택적 속성(단짝동물·부적 등)이면 '없음' 값을 추가한다.
   allowNone?: boolean;
@@ -92,15 +92,14 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
       count: 5,
     },
     knowledgePct: 0.45,
-    // 중복 1축 + 디코이 1축(안 쓰는 값).
-    nonLatin: [-1, 1],
+    // 중복 2축(값이 겹치되 남는 값은 없음 — 전사). 디코이(안 쓰는 값)는 쓰지 않는다.
+    nonLatin: [-1, -1],
     // 중복 축이 선택적 속성이면 '없음'(spicy 도 hard 계열).
     allowNone: true,
   },
   hell: {
     revealPct: 0.15,
-    // N=6 고정: N=7 이면 디코이(pool>N)가 콘텐츠 7값 상한에 걸려 빠진다.
-    // 매 hell 이 중복+디코이+없음을 다 갖추도록(레퍼런스 하드 N6 정렬).
+    // N=6 고정(레퍼런스 하드 N6 정렬). 매 hell 이 중복 2축+없음을 갖추게.
     nRange: [6, 6],
     kRange: [4, 5],
     lockRange: [2, 3],
@@ -125,8 +124,8 @@ export const DIFFICULTY: Record<Flavor, FlavorSpec> = {
       count: 4,
     },
     knowledgePct: 0.6,
-    // 중복 1축 + 디코이 1축(레퍼런스 하드급 비-라틴).
-    nonLatin: [-1, 1],
+    // 중복 2축(전사 — 겹치되 남는 값 없음). 디코이는 쓰지 않는다(레퍼런스도 '남는 값' 없음).
+    nonLatin: [-1, -1],
     // 중복 축이 선택적 속성이면 '없음' 값 추가(레퍼런스 액세서리형).
     allowNone: true,
   },
