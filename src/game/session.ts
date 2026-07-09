@@ -104,9 +104,11 @@ function buildShape(
     unique[c] = false;
     pool[c] = p;
     // 중복 축(off<0)이 선택적 속성이면 '없음' 값을 도메인에 추가.
-    if (allowNone && off < 0 && chosen[c].optional) {
-      noneOf[c] = p; // '없음' 인덱스(실제 값 뒤)
-      pool[c] = p + 1;
+    // pool 을 N 보다 작게(reals=p-1, 없음 포함 pool=p) 유지 → 전사에 슬랙이 남아
+    // '없음' 개수가 판마다 1~2 로 변주된다(매 판 정확히 1개로 고정되지 않음).
+    if (allowNone && off < 0 && chosen[c].optional && p >= 3) {
+      noneOf[c] = p - 1; // '없음' 인덱스(실제 값 뒤). reals = p-1
+      pool[c] = p; // (p-1) reals + 없음. p = N+off < N 이라 슬랙 존재
     }
   });
   return { shape: { N, K, pool, unique }, noneOf };

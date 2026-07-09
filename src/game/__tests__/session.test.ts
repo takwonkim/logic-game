@@ -120,3 +120,20 @@ test("'없음'(선택적 속성 부분배치)이 hell 에서 등장한다", () =
   }
   expect(withNone).toBeGreaterThan(0);
 });
+
+test("'없음' 개수가 판마다 변주된다(항상 정확히 1개가 아님)", () => {
+  const counts: number[] = [];
+  for (const story of STORIES.slice(0, 60)) {
+    for (const ci of [4, 5]) {
+      const s = buildSession(story.id, story.cases[ci], ci, 'hell', seedFor(story.id, ci, 'hell'));
+      const nc = s.noneOf.findIndex((x) => x !== null);
+      if (nc < 0) continue;
+      const noneIdx = s.noneOf[nc] as number;
+      counts.push(s.solutionByEnt[nc].filter((v) => v === noneIdx).length);
+    }
+  }
+  expect(counts.length).toBeGreaterThan(0);
+  // 없음이 뜬 축엔 항상 최소 1개(전사), 그리고 어떤 판은 2개 이상(변주).
+  expect(Math.min(...counts)).toBeGreaterThanOrEqual(1);
+  expect(Math.max(...counts)).toBeGreaterThanOrEqual(2);
+});
