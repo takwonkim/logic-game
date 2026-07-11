@@ -48,6 +48,7 @@ type State = {
   selected: { cat: number; ent: number } | null;
   sheetAnchor: { x: number; y: number } | null; // 값 선택 팝오버를 띄울 화면 좌표(탭 위치)
   memoMode: boolean;
+  viewMode: 'cards' | 'grid'; // 보드 표시: 프로필 카드 vs 정렬 그리드
   feedback: CheckFeedback;
   status: 'playing' | 'won' | 'lost';
   cutsceneText: string;
@@ -70,6 +71,7 @@ type State = {
   setValue: (val: number) => void;
   toggleMemo: (val: number) => void;
   setMemoMode: (on: boolean) => void;
+  toggleView: () => void;
   closeSheet: () => void;
   useHint: () => void;
   revealClue: () => void;
@@ -109,6 +111,7 @@ export const useGame = create<State>((set, get) => ({
   selected: null,
   sheetAnchor: null,
   memoMode: false,
+  viewMode: 'cards',
   feedback: null,
   status: 'playing',
   cutsceneText: '',
@@ -182,6 +185,7 @@ export const useGame = create<State>((set, get) => ({
   },
   closeSheet: () => set({ selected: null }),
   setMemoMode: (on) => set({ memoMode: on }),
+  toggleView: () => set((s) => ({ viewMode: s.viewMode === 'cards' ? 'grid' : 'cards' })),
 
   // 즉시 채점: 누르는 즉시 맞/틀 판정. 틀리면 놓지 않고 하트를 깎는다.
   setValue: (val) => {

@@ -9,6 +9,8 @@ export function TopBar() {
   const hearts = useGame((s) => s.hearts);
   const hints = useGame((s) => s.hints);
   const flavor = useGame((s) => s.flavor);
+  const viewMode = useGame((s) => s.viewMode);
+  const toggleView = useGame((s) => s.toggleView);
   const goHome = useGame((s) => s.goHome);
 
   const fm = FLAVOR_META[flavor];
@@ -26,6 +28,14 @@ export function TopBar() {
           {fm.emoji} {fm.label} · {caseIndex + 1}/6판
         </Text>
       </View>
+      <Pressable
+        onPress={toggleView}
+        accessibilityRole="button"
+        accessibilityLabel={viewMode === 'cards' ? '표 뷰로 전환' : '카드 뷰로 전환'}
+        style={styles.stat}
+      >
+        <Text style={styles.statTxt}>{viewMode === 'cards' ? '▦ 표' : '▤ 카드'}</Text>
+      </Pressable>
       <View style={styles.stat}>
         <Text style={styles.statTxt}>❤️ {hearts}</Text>
       </View>
