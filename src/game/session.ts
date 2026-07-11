@@ -104,11 +104,13 @@ function buildShape(
     unique[c] = false;
     pool[c] = p;
     // 중복 축(off<0)이 선택적 속성이면 '없음' 값을 도메인에 추가.
-    // pool 을 N 보다 작게(reals=p-1, 없음 포함 pool=p) 유지 → 전사에 슬랙이 남아
-    // '없음' 개수가 판마다 1~2 로 변주된다(매 판 정확히 1개로 고정되지 않음).
+    // '없음' 축은 pool 을 N-2(슬랙 2)까지 줄여 없음 개수가 1~3 으로 넓게 변주된다
+    // (2개 이상 비중 ↑). 전사라 없음도 최소 1번 등장(남는 값 없음). 실제값 ≥2 확보 위해
+    // p>=4(N>=5) 일 때만 슬랙 2, 아니면 슬랙 1 로 폴백.
     if (allowNone && off < 0 && chosen[c].optional && p >= 3) {
-      noneOf[c] = p - 1; // '없음' 인덱스(실제 값 뒤). reals = p-1
-      pool[c] = p; // (p-1) reals + 없음. p = N+off < N 이라 슬랙 존재
+      const np = p >= 4 ? p - 1 : p; // pool: p>=4 → N-2(슬랙2), else N-1(슬랙1)
+      noneOf[c] = np - 1; // '없음' 인덱스(실제 값 뒤). reals = np-1
+      pool[c] = np;
     }
   });
   return { shape: { N, K, pool, unique }, noneOf };
