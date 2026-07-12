@@ -111,7 +111,7 @@ export const useGame = create<State>((set, get) => ({
   selected: null,
   sheetAnchor: null,
   memoMode: false,
-  viewMode: 'cards',
+  viewMode: 'grid',
   feedback: null,
   status: 'playing',
   cutsceneText: '',
