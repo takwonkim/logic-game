@@ -12,7 +12,7 @@
 //   - same 은 a = unique 앵커, b = 임의 카테고리("A의 X는 Y다") → 중복 카테고리를 결합.
 //   - 중복 카테고리는 pos/neg/count/(same 의 b) 로만 다룬다.
 
-import { Constraint, satisfies, Solution, Shape, Ref, entOf, countVal } from './constraints';
+import { Constraint, satisfies, Solution, Shape, Ref, entOf, countVal, Group } from './constraints';
 import { deduce } from './solver';
 import { isUnambiguous, clueKey } from './clueText';
 import { RNG } from './rng';
@@ -35,8 +35,26 @@ export type Puzzle = {
   shape: Shape;
   solution: Solution; // sol[cat][ent] = val
   constraints: Constraint[]; // 공개 순서(reveal order)로 정렬됨
+  groups: Group[]; // 같은 값 그룹(항상 노출되는 힌트). 단서 최소화의 기반.
   meta: { attempts: number; candidateCount: number };
 };
+
+// 정답에서 '같은 값' 그룹(크기 ≥2) 추출. 중복(non-unique) 카테고리에만 존재한다.
+function groupsOf(sol: Solution, shape: Shape): Group[] {
+  const out: Group[] = [];
+  for (let c = 0; c < shape.K; c++) {
+    if (shape.unique[c]) continue;
+    const byVal = new Map<number, number[]>();
+    for (let e = 0; e < shape.N; e++) {
+      const v = sol[c][e];
+      const arr = byVal.get(v);
+      if (arr) arr.push(e);
+      else byVal.set(v, [e]);
+    }
+    for (const ents of byVal.values()) if (ents.length >= 2) out.push({ cat: c, ents });
+  }
+  return out;
+}
 
 // 정답 생성: unique 카테고리 = 순열, 중복 카테고리 = pool 위 전사(surjective) 함수.
 // 전사 보장 → 픽커에 뜬 값이 전부 최소 1번 쓰인다("남는 값" 없음). pool ≤ N 전제(디코이 없음).
@@ -210,6 +228,10 @@ function generateOnce(params: GenParams): Puzzle | null {
   const { shape, rng } = params;
   const sol = buildSolution(shape, rng);
 
+  // 같은 값 그룹은 '주어진 힌트'(테두리 색으로 항상 노출)라 solver 에 항상 넣는다.
+  // 그 위에서 단서를 최소화 → 그룹이 함의하는 단서(count 등)가 자동으로 빠져 난이도 유지.
+  const groups = groupsOf(sol, shape);
+
   // 후보 생성 → 모호성 필터 → 정답 하 참 확인 → 중복 문장 제거.
   let cands = candidatesFor(sol, shape, params).filter((c) => isUnambiguous(c, shape.N));
   cands = cands.filter((c) => satisfies(c, sol, shape.N));
@@ -236,18 +258,18 @@ function generateOnce(params: GenParams): Puzzle | null {
   const chosen: Constraint[] = [];
   for (const c of cands) {
     chosen.push(c);
-    if (deduce(chosen, shape).solved) break;
+    if (deduce(chosen, shape, groups).solved) break;
   }
-  if (!deduce(chosen, shape).solved) return null;
+  if (!deduce(chosen, shape, groups).solved) return null;
 
-  // minimize: 빼도 여전히 전파로 풀리면 제거 → 남은 단서 전부가 추론에 필수.
+  // minimize: 빼도 여전히 (그룹 + 나머지 단서로) 전파로 풀리면 제거 → 남은 단서 전부 필수.
   let minimized = chosen.slice();
   let removedSomething = true;
   while (removedSomething) {
     removedSomething = false;
     for (let i = 0; i < minimized.length; i++) {
       const without = minimized.slice(0, i).concat(minimized.slice(i + 1));
-      if (deduce(without, shape).solved) {
+      if (deduce(without, shape, groups).solved) {
         minimized = without;
         removedSomething = true;
         break;
@@ -255,7 +277,7 @@ function generateOnce(params: GenParams): Puzzle | null {
     }
   }
 
-  if (!deduce(minimized, shape).solved) return null;
+  if (!deduce(minimized, shape, groups).solved) return null;
 
   // 공개 순서로 정렬.
   minimized.sort((a, b) => REVEAL_RANK[a.t] - REVEAL_RANK[b.t]);
@@ -264,6 +286,7 @@ function generateOnce(params: GenParams): Puzzle | null {
     shape,
     solution: sol,
     constraints: minimized,
+    groups,
     meta: { attempts: 1, candidateCount },
   };
 }

@@ -15,13 +15,20 @@ function checkSession(storyId: string, c: any, ci: number, flavor: Flavor) {
   const seed = seedFor(storyId, ci, flavor);
   const s = buildSession(storyId, c, ci, flavor, seed);
 
-  // 유일해로 풀린다
-  const r = solve(s.constraints, s.shape, 2);
+  // 같은 값 그룹은 항상 노출되는 힌트 → 유일해·무추측 판정에 포함한다.
+  // 각 그룹의 엔티티들은 실제로 정답 값이 같아야 한다.
+  for (const g of s.groups) {
+    const v = s.solutionByEnt[g.cat][g.ents[0]];
+    for (const e of g.ents) expect(s.solutionByEnt[g.cat][e]).toBe(v);
+  }
+
+  // 유일해로 풀린다(그룹 주어진 상태에서)
+  const r = solve(s.constraints, s.shape, 2, s.groups);
   expect(r.count).toBe(1);
   expect(r.solution).toEqual(s.solutionByEnt);
 
-  // 찍기 없이 전파(사람 추론)만으로 풀린다
-  const dd = deduce(s.constraints, s.shape);
+  // 찍기 없이 전파(사람 추론)만으로 풀린다(그룹 주어진 상태에서)
+  const dd = deduce(s.constraints, s.shape, s.groups);
   expect(dd.solved).toBe(true);
   expect(dd.solution).toEqual(s.solutionByEnt);
 

@@ -48,6 +48,19 @@ export type Constraint =
 // 정답: sol[cat][ent] = val.
 export type Solution = number[][];
 
+// 같은 카테고리에서 값이 동일한 엔티티 묶음(크기 ≥2). 중복 카테고리에만 존재한다.
+// 정답의 구조적 힌트로 항상 노출(같은 색 테두리)되며, 한 칸을 채우면 그룹 전체가 채워진다.
+export type Group = { cat: number; ents: number[] };
+
+// 그룹 검증: 그룹 내 모든 엔티티가 같은 값을 가지는가.
+export function satisfiesGroups(groups: Group[], sol: Solution): boolean {
+  for (const g of groups) {
+    const v = sol[g.cat][g.ents[0]];
+    for (let i = 1; i < g.ents.length; i++) if (sol[g.cat][g.ents[i]] !== v) return false;
+  }
+  return true;
+}
+
 // ref.val 을 가진 엔티티 index. unique 카테고리에선 유일. 없으면(디코이) -1.
 export function entOf(sol: Solution, r: Ref): number {
   const row = sol[r.cat];

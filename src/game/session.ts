@@ -4,6 +4,7 @@
 import {
   Constraint,
   Shape,
+  Group,
   RNG,
   generate,
   clueText,
@@ -34,6 +35,7 @@ export type Session = {
   noneOf: (number | null)[]; // 카테고리별 '없음' 값 index(없으면 null)
   solutionByEnt: number[][]; // [cat][ent] = val
   constraints: Constraint[]; // 공개 순서
+  groups: Group[]; // 같은 값 그룹(테두리 색 + 입력 연동)
   clueTexts: string[];
   locks: { cat: number; ent: number }[]; // 선공개(잠금) 셀
   decision: Case['decision'];
@@ -198,7 +200,7 @@ function buildFromPuzzle(
   seed: number,
   cats: SessionCat[],
   entityNames: string[],
-  puzzle: { shape: Shape; solution: number[][]; constraints: Constraint[] },
+  puzzle: { shape: Shape; solution: number[][]; constraints: Constraint[]; groups: Group[] },
   noneOf: (number | null)[]
 ): Session {
   const spec = DIFFICULTY[flavor];
@@ -246,6 +248,7 @@ function buildFromPuzzle(
     noneOf,
     solutionByEnt,
     constraints: puzzle.constraints,
+    groups: puzzle.groups,
     clueTexts,
     locks,
     decision: c.decision,

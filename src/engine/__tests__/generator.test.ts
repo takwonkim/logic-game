@@ -61,20 +61,20 @@ describe.each(FLAVORS)('generate: %s', (flavor) => {
         }
         expect(satisfiesAll(puzzle.constraints, puzzle.solution, N)).toBe(true);
 
-        // (b) 찍기 없이 전파만으로 정확히 그 정답을 복원(유일성도 함의)
-        const r = solve(puzzle.constraints, shape, 2);
+        // (b) 찍기 없이 전파만으로 정확히 그 정답을 복원(유일성도 함의) — 그룹은 주어진 힌트
+        const r = solve(puzzle.constraints, shape, 2, puzzle.groups);
         expect(r.count).toBe(1);
         expect(r.solution).toEqual(puzzle.solution);
-        const dd = deduce(puzzle.constraints, shape);
+        const dd = deduce(puzzle.constraints, shape, puzzle.groups);
         expect(dd.solved).toBe(true);
         expect(dd.solution).toEqual(puzzle.solution);
 
-        // (c) minimize: 아무 단서나 하나 빼면 전파로는 더 못 푼다(전부 추론에 필수)
+        // (c) minimize: 아무 단서나 하나 빼면 (그룹으로도) 전파로 더 못 푼다(전부 필수)
         for (let j = 0; j < puzzle.constraints.length; j++) {
           const without = puzzle.constraints
             .slice(0, j)
             .concat(puzzle.constraints.slice(j + 1));
-          expect(deduce(without, shape).solved).toBe(false);
+          expect(deduce(without, shape, puzzle.groups).solved).toBe(false);
         }
       }
       expect(made).toBe(n);

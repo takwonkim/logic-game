@@ -50,22 +50,32 @@ test('정답이 모든 단서를 만족한다', () => {
   expect(satisfiesAll(puzzle!.constraints, puzzle!.solution, shape.N)).toBe(true);
 });
 
-test('유일해(count===1)', () => {
-  expect(solve(puzzle!.constraints, shape).count).toBe(1);
+test('유일해(count===1) — 그룹 주어진 상태에서', () => {
+  expect(solve(puzzle!.constraints, shape, 2, puzzle!.groups).count).toBe(1);
 });
 
-test('무추측: 전파만으로 정답이 나온다', () => {
-  const d = deduce(puzzle!.constraints, shape);
+test('무추측: 전파만으로 정답이 나온다 — 그룹 주어진 상태에서', () => {
+  const d = deduce(puzzle!.constraints, shape, puzzle!.groups);
   expect(d.solved).toBe(true);
   expect(d.solution).toEqual(puzzle!.solution);
 });
 
-test('최소성: 아무 단서나 빼면 전파로 못 푼다', () => {
+test('최소성: 아무 단서나 빼면 (그룹으로도) 전파로 못 푼다', () => {
   const cs = puzzle!.constraints;
   expect(cs.length).toBeGreaterThan(0);
   for (let i = 0; i < cs.length; i++) {
     const without = cs.slice(0, i).concat(cs.slice(i + 1));
-    expect(deduce(without, shape).solved).toBe(false);
+    expect(deduce(without, shape, puzzle!.groups).solved).toBe(false);
+  }
+});
+
+test('중복 카테고리에 같은 값 그룹이 존재한다', () => {
+  // cat1(pool3, N4)·cat2(pool2, N4)는 비둘기집으로 반드시 중복 → 그룹 ≥1.
+  expect(puzzle!.groups.length).toBeGreaterThan(0);
+  for (const g of puzzle!.groups) {
+    expect(g.ents.length).toBeGreaterThanOrEqual(2);
+    const v = puzzle!.solution[g.cat][g.ents[0]];
+    for (const e of g.ents) expect(puzzle!.solution[g.cat][e]).toBe(v);
   }
 });
 

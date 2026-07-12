@@ -10,7 +10,7 @@
 //   - 위치형(left/nbr/… 등 값 참조)은 unique 카테고리만 참조 → "값 v 를 가질 수 있는
 //     엔티티 마스크"를 dm 에서 파생해 옛 방식대로 전파한 뒤 dm 에 반영(reflect)한다.
 
-import { Constraint, satisfiesAll, Solution, Shape } from './constraints';
+import { Constraint, satisfiesAll, Solution, Shape, Group, satisfiesGroups } from './constraints';
 
 type Dm = number[][]; // dm[cat][ent] = valmask
 
@@ -287,12 +287,29 @@ function hasContradiction(dm: Dm, shape: Shape): boolean {
   return false;
 }
 
-function propagate(dm: Dm, cs: Constraint[], shape: Shape): boolean {
+// 같은 값 그룹: 그룹 내 엔티티들의 도메인을 교집합으로 통일(sound). 하나가 좁혀지면
+// 그룹 전체가 함께 좁혀지고, 확정되면 함께 확정된다.
+function applyGroups(dm: Dm, groups: Group[]): boolean {
+  let ch = false;
+  for (const g of groups) {
+    let common = ~0;
+    for (const e of g.ents) common &= dm[g.cat][e];
+    for (const e of g.ents)
+      if (dm[g.cat][e] !== common) {
+        dm[g.cat][e] = common;
+        ch = true;
+      }
+  }
+  return ch;
+}
+
+function propagate(dm: Dm, cs: Constraint[], shape: Shape, groups: Group[] = []): boolean {
   let changed = true;
   while (changed) {
     changed = false;
     for (const c of cs) changed = applyConstraint(c, dm, shape) || changed;
     changed = allDifferentUnique(dm, shape) || changed;
+    changed = applyGroups(dm, groups) || changed;
     if (hasContradiction(dm, shape)) return false;
   }
   return true;
@@ -300,12 +317,12 @@ function propagate(dm: Dm, cs: Constraint[], shape: Shape): boolean {
 
 export type SolveResult = { count: number; solution?: Solution };
 
-// cap 개까지만 세면 충분(유일성 판정은 cap=2).
-export function solve(constraints: Constraint[], shape: Shape, cap = 2): SolveResult {
+// cap 개까지만 세면 충분(유일성 판정은 cap=2). groups: 같은 값 그룹(주어진 힌트).
+export function solve(constraints: Constraint[], shape: Shape, cap = 2, groups: Group[] = []): SolveResult {
   let first: Solution | null = null;
 
   function rec(dm: Dm): number {
-    if (!propagate(dm, constraints, shape)) return 0;
+    if (!propagate(dm, constraints, shape, groups)) return 0;
     let bc = -1;
     let be = -1;
     let best = 99;
@@ -320,7 +337,7 @@ export function solve(constraints: Constraint[], shape: Shape, cap = 2): SolveRe
       }
     if (bc === -1) {
       const sol = extract(dm, shape);
-      if (satisfiesAll(constraints, sol, shape.N)) {
+      if (satisfiesAll(constraints, sol, shape.N) && satisfiesGroups(groups, sol)) {
         if (!first) first = sol;
         return 1;
       }
@@ -344,11 +361,11 @@ export function solve(constraints: Constraint[], shape: Shape, cap = 2): SolveRe
 }
 
 // 전파(추론)만으로 확정되는 칸 격자. grid[cat][ent] = 확정값 | null. (막힘 감지·자동 공개용)
-export function deduceGrid(constraints: Constraint[], shape: Shape): (number | null)[][] {
+export function deduceGrid(constraints: Constraint[], shape: Shape, groups: Group[] = []): (number | null)[][] {
   const dm = makeFull(shape);
   const grid: (number | null)[][] = [];
   for (let c = 0; c < shape.K; c++) grid[c] = new Array(shape.N).fill(null);
-  if (!propagate(dm, constraints, shape)) return grid;
+  if (!propagate(dm, constraints, shape, groups)) return grid;
   for (let c = 0; c < shape.K; c++)
     for (let e = 0; e < shape.N; e++) if (popcount(dm[c][e]) === 1) grid[c][e] = lowBit(dm[c][e]);
   return grid;
@@ -359,12 +376,13 @@ export type DeduceResult = { solved: boolean; solution?: Solution };
 // 백트래킹(추측) 없이 '제약 전파'만으로 판이 완전히 결정되는지 판정.
 // 사람이 순수 논리(찍기 없이)로 풀 수 있는지의 보수적 모델.
 // solved===true 는 유일해도 함의한다(전파는 sound → 모든 칸 단일값이면 배치가 유일).
-export function deduce(constraints: Constraint[], shape: Shape): DeduceResult {
+export function deduce(constraints: Constraint[], shape: Shape, groups: Group[] = []): DeduceResult {
   const dm = makeFull(shape);
-  if (!propagate(dm, constraints, shape)) return { solved: false };
+  if (!propagate(dm, constraints, shape, groups)) return { solved: false };
   for (let c = 0; c < shape.K; c++)
     for (let e = 0; e < shape.N; e++) if (popcount(dm[c][e]) !== 1) return { solved: false };
   const sol = extract(dm, shape);
   if (!satisfiesAll(constraints, sol, shape.N)) return { solved: false };
+  if (!satisfiesGroups(groups, sol)) return { solved: false };
   return { solved: true, solution: sol };
 }

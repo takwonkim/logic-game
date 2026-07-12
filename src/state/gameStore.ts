@@ -94,6 +94,14 @@ function memoGrid(pools: number[], N: number): boolean[][][] {
   return pools.map((p) => Array.from({ length: N }, () => new Array(p).fill(false)));
 }
 
+// 셀 (cat,ent) 를 val 로 채우되, 같은 값 그룹이면 그룹 전체를 함께 채운다(연동 칸).
+// 그룹은 정답상 값이 동일하므로 한 칸이 정답이면 그룹 전체가 정답.
+function fillLinked(b: Board, session: Session, cat: number, ent: number, val: number | null) {
+  b[cat][ent] = val;
+  const g = session.groups.find((gr) => gr.cat === cat && gr.ents.includes(ent));
+  if (g) for (const e of g.ents) b[cat][e] = val;
+}
+
 const ORDER: Flavor[] = ['kind', 'mild', 'normal', 'spicy', 'hell'];
 
 export const useGame = create<State>((set, get) => ({
@@ -145,8 +153,14 @@ export const useGame = create<State>((set, get) => ({
     const board = emptyBoard(session.K, session.N);
     const locked = falseGrid(session.K, session.N);
     for (const lk of session.locks) {
-      board[lk.cat][lk.ent] = session.solutionByEnt[lk.cat][lk.ent];
-      locked[lk.cat][lk.ent] = true;
+      const v = session.solutionByEnt[lk.cat][lk.ent];
+      // 잠금 셀이 그룹에 속하면 그룹 전체를 함께 공개·잠금(연동 칸의 일관성).
+      const g = session.groups.find((gr) => gr.cat === lk.cat && gr.ents.includes(lk.ent));
+      const ents = g ? g.ents : [lk.ent];
+      for (const e of ents) {
+        board[lk.cat][e] = v;
+        locked[lk.cat][e] = true;
+      }
     }
 
     set({
@@ -205,9 +219,9 @@ export const useGame = create<State>((set, get) => ({
       return;
     }
 
-    // 정답 → 배치.
+    // 정답 → 배치(그룹이면 연동 칸 전체).
     const b = board.map((r) => r.slice());
-    b[selected.cat][selected.ent] = val;
+    fillLinked(b, session, selected.cat, selected.ent, val);
     set({ board: b, selected: null, feedback: null });
     fxPlace();
 
@@ -244,7 +258,7 @@ export const useGame = create<State>((set, get) => ({
     if (cands.length === 0) return;
     const pick = cands[0];
     const b = board.map((r) => r.slice());
-    b[pick.cat][pick.ent] = session.solutionByEnt[pick.cat][pick.ent];
+    fillLinked(b, session, pick.cat, pick.ent, session.solutionByEnt[pick.cat][pick.ent]);
     set({ board: b, hints: hints - 1, feedback: null });
     fxHint();
     // 힌트로 마지막 칸을 채웠으면 승리.
@@ -275,7 +289,7 @@ export const useGame = create<State>((set, get) => ({
     let revealed = get().revealed;
     let added = 0;
     while (revealed < T) {
-      const grid = deduceGrid(session.constraints.slice(0, revealed), session.shape);
+      const grid = deduceGrid(session.constraints.slice(0, revealed), session.shape, session.groups);
       let forcedEmpty = false;
       let anyUndetermined = false;
       for (let cat = 0; cat < session.K; cat++)

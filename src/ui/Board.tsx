@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,7 @@ function Slot({
   entityName,
   onPress,
   compact,
+  linkColor,
 }: {
   val: number | null;
   isLocked: boolean;
@@ -35,6 +36,7 @@ function Slot({
   entityName: string;
   onPress: (e: GestureResponderEvent) => void;
   compact?: boolean;
+  linkColor?: string; // 같은 값 그룹 테두리 색(있으면 표시)
 }) {
   const scale = useRef(new Animated.Value(1)).current;
   const prev = useRef<number | null>(val);
@@ -54,7 +56,13 @@ function Slot({
       accessibilityLabel={`${entityName} ${label}: ${
         val !== null ? values[val].name : isLocked ? '잠김' : '비어 있음'
       }`}
-      style={[styles.slot, compact && styles.slotCompact, isLocked && styles.slotLocked, isSel && styles.slotSel]}
+      style={[
+        styles.slot,
+        compact && styles.slotCompact,
+        isLocked && styles.slotLocked,
+        linkColor && { borderColor: linkColor, borderWidth: 3 },
+        isSel && styles.slotSel,
+      ]}
     >
       {!compact && (
         <Text style={styles.slotLabel} numberOfLines={1}>
@@ -88,6 +96,21 @@ function Slot({
 
 const CARD_W = 128;
 const AV_COLORS = ['#FFB3C1', '#A0D8EF', '#C3F0CA', '#FFE08A', '#D5C6F0', '#FFC4A3', '#B5EAD7'];
+// 같은 값 그룹 테두리 색(그룹마다 다른 색 → "이 칸들은 같은 값"을 미리 알려줌).
+const GROUP_COLORS = ['#E8743B', '#2E9E5B', '#7B5EA7', '#C0392B', '#1F8FB5', '#B8860B', '#C2477F'];
+
+// (cat,ent) → 그룹 테두리 색. 같은 값 그룹(≥2 엔티티)만 색을 받고 나머지는 undefined.
+function useGroupColors(): (cat: number, ent: number) => string | undefined {
+  const session = useGame((s) => s.session)!;
+  return useMemo(() => {
+    const map = new Map<string, string>();
+    session.groups.forEach((g, i) => {
+      const color = GROUP_COLORS[i % GROUP_COLORS.length];
+      for (const e of g.ents) map.set(`${g.cat}:${e}`, color);
+    });
+    return (cat: number, ent: number) => map.get(`${cat}:${ent}`);
+  }, [session]);
+}
 
 // 엔티티 한 명 = 프로필 카드 한 장. 값을 맞출수록 헤더의 배지 스트립이 채워지고,
 // 모두 맞히면 아바타에 초록 링 + ✓ 가 붙는다(시각적 축적/성취).
@@ -98,6 +121,7 @@ function Card({ ent, name }: { ent: number; name: string }) {
   const memo = useGame((s) => s.memo);
   const selected = useGame((s) => s.selected);
   const selectCell = useGame((s) => s.selectCell);
+  const groupColor = useGroupColors();
 
   const filledCount = session.cats.reduce((n, _c, cat) => n + (board[cat][ent] !== null ? 1 : 0), 0);
   const complete = filledCount === session.K;
@@ -144,6 +168,7 @@ function Card({ ent, name }: { ent: number; name: string }) {
           values={c.values}
           label={c.label}
           entityName={name}
+          linkColor={groupColor(cat, ent)}
           onPress={(e) => selectCell(cat, ent, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         />
       ))}
@@ -179,6 +204,7 @@ function GridBoard() {
   const memo = useGame((s) => s.memo);
   const selected = useGame((s) => s.selected);
   const selectCell = useGame((s) => s.selectCell);
+  const groupColor = useGroupColors();
 
   return (
     <ScrollView
@@ -221,6 +247,7 @@ function GridBoard() {
                 values={c.values}
                 label={c.label}
                 entityName={name}
+                linkColor={groupColor(cat, ent)}
                 onPress={(e) => selectCell(cat, ent, e.nativeEvent.pageX, e.nativeEvent.pageY)}
               />
             ))}
